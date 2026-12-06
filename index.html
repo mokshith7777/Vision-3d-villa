@@ -10,6 +10,36 @@
 @media(max-width:1100px){.layout{grid-template-columns:190px minmax(0,1fr) 260px}.brand{min-width:190px}.field-grid.three{grid-template-columns:1fr 1fr 1fr}.bottom-meta{gap:8px}}
 @media(max-width:800px){.shell{height:auto;min-height:100dvh}.topbar{height:56px;padding:0 10px;gap:10px}.brand{min-width:auto}.brand small{font-size:7px}.brand strong{font-size:11px}.project-name{display:none}.top-actions{gap:5px}.top-actions .softbtn{display:none}.mobile-only{display:block}.layout{display:flex;flex-direction:column;min-height:calc(100dvh - 56px)}.leftbar{display:none;position:absolute;z-index:20;top:56px;left:0;width:250px;max-height:calc(100dvh - 56px);box-shadow:12px 12px 40px #0009}.leftbar.open{display:flex}.main{height:62dvh;min-height:430px;order:0;grid-template-rows:48px minmax(0,1fr) 30px}.rightbar{border-left:0;border-top:1px solid var(--line);min-height:450px;order:1}.toolbar{padding:0 7px}.tool{padding:8px 6px}.tool span{display:none}.righttools select{max-width:90px}.viewport-label{top:10px;left:10px}.viewport-label b{font-size:12px}.viewport-label small{font-size:8px}.bottom-bar{padding:0 8px;font-size:8px}.bottom-meta span:nth-child(2){display:none}.inspector-content{padding:15px}.inspector-tabs{height:44px}.scale-indicator{left:9px;bottom:9px}.viewport-tools{right:9px;bottom:9px}.compass{right:10px;top:10px}.side-foot{margin-top:20px}}
 
+
+/* Immersive game-style villa viewer */
+body.game-mode{overflow:hidden;background:#101812}
+body.game-mode .shell{height:100dvh;min-height:0;display:block}
+body.game-mode .topbar,body.game-mode .leftbar,body.game-mode .rightbar,body.game-mode .toolbar,body.game-mode .bottom-bar{display:none!important}
+body.game-mode .layout,body.game-mode .main{display:block;height:100dvh;min-height:0}
+body.game-mode .viewport-wrap{position:fixed;inset:0;z-index:20;overflow:hidden;background:#18251d}
+body.game-mode #viewport{width:100vw;height:100dvh;display:block;touch-action:none}
+body.game-mode .viewport-label,body.game-mode .compass,body.game-mode .scale-indicator,body.game-mode .viewport-tools,body.game-mode .selection-bubble,body.game-mode .measure-help{display:none!important}
+#gameHUD{position:fixed;inset:0;z-index:30;pointer-events:none;color:#f4f5ef;font-family:Manrope,system-ui,sans-serif}
+.game-top{position:absolute;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) 18px 14px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(180deg,rgba(7,13,9,.72),transparent);pointer-events:none}
+.game-brand{font-size:12px;font-weight:800;letter-spacing:.18em;text-shadow:0 2px 8px #000}.game-brand small{display:block;margin-top:4px;font-size:9px;letter-spacing:.12em;color:#d2d8ce;font-weight:500}
+.game-actions{display:flex;gap:7px;pointer-events:auto}.game-btn,.floor-chip{border:1px solid #ffffff40;background:#0c1711b8;color:#fff;border-radius:999px;padding:10px 14px;font-size:11px;font-weight:700;backdrop-filter:blur(12px)}
+.game-btn.primary{background:#e0e8d7;color:#142016;border-color:#e0e8d7}
+.floor-picker{position:absolute;top:78px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto}
+.floor-chip{padding:8px 12px;color:#e6eae2}.floor-chip.active{background:#dce8d4;color:#172218;border-color:#dce8d4}
+.game-crosshair{position:absolute;left:50%;top:50%;width:9px;height:9px;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;box-shadow:0 0 8px #000}
+.game-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);padding:9px 13px;border-radius:999px;background:#07110bd1;border:1px solid #ffffff30;font-size:10px;color:#e4e9df;white-space:nowrap;text-align:center}
+.game-inspect{position:absolute;left:50%;top:calc(50% + 23px);transform:translateX(-50%);padding:8px 12px;border-radius:8px;background:#07110bd9;border:1px solid #ffffff35;font-size:11px;display:none;max-width:min(80vw,420px);text-align:center}
+.game-toast{position:absolute;left:50%;top:calc(50% + 52px);transform:translateX(-50%);padding:10px 14px;border-radius:10px;background:#08130de8;border:1px solid #dce8d455;font-size:12px;display:none;max-width:min(86vw,440px);text-align:center}
+.game-intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(120deg,rgba(4,10,6,.72),rgba(5,14,9,.35));pointer-events:auto;padding:22px}
+.game-intro-card{width:min(500px,94vw);padding:30px;border:1px solid #d7e5d044;border-radius:22px;background:linear-gradient(145deg,#101b16eF,#1c2b21eF);box-shadow:0 25px 90px #0009;backdrop-filter:blur(16px)}
+.game-kicker{font:10px 'DM Mono',monospace;letter-spacing:.2em;color:#c3d5b8}.game-intro h1{font-size:clamp(28px,6vw,46px);line-height:1.02;letter-spacing:-.04em;margin:12px 0}.game-intro p{font-size:13px;line-height:1.7;color:#c0cbbf;margin:0 0 22px}.game-start{width:100%;padding:15px;border:0;border-radius:10px;background:#dce8d4;color:#142016;font-weight:800;font-size:13px}
+.game-controls-note{margin-top:15px;color:#9eafa0;font-size:10px;line-height:1.7}
+.mobile-pad{position:absolute;left:20px;bottom:28px;width:116px;height:116px;border-radius:50%;border:1px solid #ffffff55;background:#0a150d66;pointer-events:auto;display:none;touch-action:none}
+.mobile-pad:before{content:"";position:absolute;inset:36px;border:1px solid #ffffff30;border-radius:50%}
+.mobile-knob{position:absolute;left:38px;top:38px;width:40px;height:40px;border-radius:50%;background:#e0ead8d9;border:1px solid #fff;box-shadow:0 4px 16px #0008}
+.mobile-look{position:absolute;right:18px;bottom:32px;padding:12px 14px;border-radius:999px;background:#07110b99;border:1px solid #ffffff44;color:#fff;font-size:10px;pointer-events:none;display:none}
+@media(pointer:coarse),(max-width:760px){.mobile-pad{display:block}.mobile-look{display:block}.game-hint{bottom:158px;font-size:9px}.game-top{padding-left:12px;padding-right:12px}.game-btn{padding:9px 11px}.floor-picker{top:70px}}
+
 </style>
 </head>
 <body>
@@ -55,6 +85,36 @@
         <div class="viewport-tools"><button id="zoomIn" title="Zoom in">＋</button><button id="zoomOut" title="Zoom out">−</button><button id="homeView" title="Home view">⌂</button></div>
         <div class="selection-bubble" id="selectionBubble" hidden></div>
         <div class="measure-help" id="measureHelp" hidden>Measurement mode: click two points in the model. Press Esc to cancel.</div>
+
+        <div id="gameHUD">
+          <div class="game-top">
+            <div class="game-brand">VISION / VILLA<small>IMMERSIVE 3D WALKTHROUGH</small></div>
+            <div class="game-actions">
+              <button class="game-btn" id="gameOverview">Overview</button>
+              <button class="game-btn" id="gameInspect">Inspect</button>
+            </div>
+          </div>
+          <div class="floor-picker" aria-label="Choose villa level">
+            <button class="floor-chip active" data-game-floor="0">Ground</button>
+            <button class="floor-chip" data-game-floor="1">First</button>
+            <button class="floor-chip" data-game-floor="2">Terrace</button>
+          </div>
+          <div class="game-crosshair" id="gameCrosshair"></div>
+          <div class="game-inspect" id="gameInspectLabel"></div>
+          <div class="game-toast" id="gameToast"></div>
+          <div class="game-hint" id="gameHint">Tap EXPLORE to enter · WASD / mouse to move and look · E to inspect</div>
+          <div class="mobile-pad" id="mobilePad"><div class="mobile-knob" id="mobileKnob"></div></div>
+          <div class="mobile-look">Drag the scene to look around</div>
+          <div class="game-intro" id="gameIntro">
+            <div class="game-intro-card">
+              <div class="game-kicker">A WALKABLE 3D VILLA</div>
+              <h1>Step inside.<br>Look around.</h1>
+              <p>Explore the villa as a 3D game world. Walk through the rooms, move between floors, look closely at furniture and inspect the elements around you.</p>
+              <button class="game-start" id="gameStart">ENTER VILLA</button>
+              <div class="game-controls-note">DESKTOP · WASD to move · Mouse to look · E to inspect · ESC to release mouse<br>PHONE · Left pad to move · Drag the view to look · Inspect button to identify objects</div>
+            </div>
+          </div>
+        </div>
       </section>
       <div class="bottom-bar"><div><span class="live-dot"></span><span id="statusText">Model ready · concept dimensions · feet</span></div><div class="bottom-meta"><span id="objectCount">0 objects</span><span id="coordText">X 0.00 · Y 0.00 · Z 0.00</span><span>UNITS: FT</span></div></div>
     </main>
@@ -192,6 +252,89 @@ $('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=asyn
 // Import saved project, or use the current design brief defaults.
 const saved=localStorage.getItem('vision3d-villa-project');if(saved){try{const data=JSON.parse(saved);if(data.site&&data.building){Object.assign(state.site,data.site);Object.assign(state.building,data.building)}}catch{}}
 setFields();rebuild();$('statusText').textContent='Parametric villa model loaded · site survey dimensions remain provisional';
+
+
+// === IMMERSIVE WALKABLE VILLA MODE ===
+document.body.classList.add('game-mode');
+const game={active:false,floor:0,yaw:0,pitch:0,keys:new Set(),stickX:0,stickY:0,lookPointer:null,lastTouch:null,lastToast:0};
+const gameEl=id=>document.getElementById(id);
+const isTouchDevice=()=>('ontouchstart' in window)||navigator.maxTouchPoints>0;
+function showGameToast(text){const el=gameEl('gameToast');el.textContent=text;el.style.display='block';clearTimeout(showGameToast.timer);showGameToast.timer=setTimeout(()=>el.style.display='none',2600)}
+function showAllVilla(){game.active=false;if(document.pointerLockElement)document.exitPointerLock();controls.enabled=true;floorGroups.forEach(g=>g.visible=true);entityGroups.forEach(g=>g.visible=true);camera.position.set(65,57,76);camera.rotation.set(0,0,0);controls.target.set(0,6,0);controls.update();gameEl('gameIntro').style.display='none';gameEl('gameHint').textContent='Full villa overview · drag to orbit · use the floor buttons to enter a level';gameEl('gameCrosshair').style.display='none';document.querySelectorAll('[data-game-floor]').forEach(b=>b.classList.remove('active'))}
+function enterVilla(floor){
+ game.floor=floor;game.active=true;setFloor(floor);controls.enabled=false;
+ floorGroups.forEach((g,i)=>g.visible=i===floor);
+ entityGroups.forEach(g=>{g.visible=(g.userData.floor===floor)||g.userData.siteObject||g.userData.layer==='landscape'});
+ const y=floor*state.building.floorHeight+1.65;
+ camera.position.set(floor===0?-4.1:0,y,floor===0?24:0);
+ game.yaw=0;game.pitch=0;camera.rotation.order='YXZ';camera.rotation.set(0,0,0);
+ gameEl('gameIntro').style.display='none';gameEl('gameCrosshair').style.display='block';
+ gameEl('gameHint').textContent=isTouchDevice()?'Left pad: move · drag scene: look · Inspect: identify nearby element':'WASD: move · mouse: look · E: inspect · ESC: release mouse';
+ document.querySelectorAll('[data-game-floor]').forEach(b=>b.classList.toggle('active',Number(b.dataset.gameFloor)===floor));
+ if(!isTouchDevice()&&canvas.requestPointerLock){canvas.requestPointerLock().catch(()=>{});}
+}
+function leaveWalkMode(){game.active=false;if(document.pointerLockElement)document.exitPointerLock();controls.enabled=true;showAllVilla();showGameToast('Full villa view — orbit around the complete model')}
+gameEl('gameStart').addEventListener('click',()=>enterVilla(0));
+gameEl('gameOverview').addEventListener('click',()=>leaveWalkMode());
+document.querySelectorAll('[data-game-floor]').forEach(b=>b.addEventListener('click',()=>enterVilla(Number(b.dataset.gameFloor))));
+gameEl('gameInspect').addEventListener('click',inspectAhead);
+document.addEventListener('pointerlockchange',()=>{if(game.active&&document.pointerLockElement!==canvas&&!isTouchDevice())gameEl('gameHint').textContent='Mouse released · click the 3D scene to resume looking around'});
+canvas.addEventListener('click',()=>{if(game.active&&!isTouchDevice()&&document.pointerLockElement!==canvas)canvas.requestPointerLock?.()});
+document.addEventListener('mousemove',e=>{if(game.active&&document.pointerLockElement===canvas){game.yaw-=e.movementX*.0022;game.pitch-=e.movementY*.0022;game.pitch=Math.max(-1.35,Math.min(1.35,game.pitch));camera.rotation.set(game.pitch,game.yaw,0)}});
+document.addEventListener('keydown',e=>{if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)&&game.active){game.keys.add(e.code);e.preventDefault()}if(e.code==='KeyE'&&game.active)inspectAhead()});
+document.addEventListener('keyup',e=>game.keys.delete(e.code));
+window.addEventListener('blur',()=>game.keys.clear());
+canvas.addEventListener('pointerdown',e=>{if(!game.active||e.pointerType!=='touch')return;game.lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};},{capture:true});
+canvas.addEventListener('pointermove',e=>{if(!game.active||!game.lastTouch||e.pointerId!==game.lastTouch.id)return;const dx=e.clientX-game.lastTouch.x,dy=e.clientY-game.lastTouch.y;game.lastTouch={x:e.clientX,y:e.clientY,id:e.pointerId};game.yaw-=dx*.006;game.pitch=Math.max(-1.35,Math.min(1.35,game.pitch-dy*.006));camera.rotation.set(game.pitch,game.yaw,0)},{capture:true});
+function endTouchLook(e){if(game.lastTouch&&(!e||e.pointerId===game.lastTouch.id))game.lastTouch=null}
+canvas.addEventListener('pointerup',endTouchLook,{capture:true});canvas.addEventListener('pointercancel',endTouchLook,{capture:true});
+const pad=gameEl('mobilePad'),knob=gameEl('mobileKnob');
+function updatePad(e){const r=pad.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let x=e.clientX-cx,y=e.clientY-cy;const max=35,len=Math.hypot(x,y)||1;if(len>max){x=x/len*max;y=y/len*max}game.stickX=x/max;game.stickY=y/max;knob.style.transform='translate('+x+'px,'+y+'px)'}
+pad.addEventListener('pointerdown',e=>{pad.setPointerCapture(e.pointerId);updatePad(e)});
+pad.addEventListener('pointermove',e=>{if(pad.hasPointerCapture(e.pointerId))updatePad(e)});
+function releasePad(){game.stickX=0;game.stickY=0;knob.style.transform='translate(0,0)'}
+pad.addEventListener('pointerup',releasePad);pad.addEventListener('pointercancel',releasePad);
+function findEntityFromHit(hit){let o=hit?.object;while(o&&o!==root){if(o.userData?.entity)return o;o=o.parent}return null}
+function inspectAhead(){
+ if(!game.active)return;
+ raycaster.setFromCamera(new THREE.Vector2(0,0),camera);
+ const hits=raycaster.intersectObjects(root.children,true);
+ const hit=hits.find(h=>findEntityFromHit(h.object));
+ const obj=hit?findEntityFromHit(hit.object):null;
+ if(!obj){showGameToast('Look directly at a visible villa element to inspect it');return}
+ const d=obj.userData;const dims=d.dimensions||{};
+ const details=d.name+' · '+d.type+(dims.w?' · '+dims.w.toFixed(1)+' × '+dims.h.toFixed(1)+' × '+dims.d.toFixed(1)+' ft':'');
+ gameEl('gameInspectLabel').textContent=details;gameEl('gameInspectLabel').style.display='block';
+ showGameToast(details);
+}
+function canWalkTo(dx,dz){
+ const dist=Math.hypot(dx,dz);if(dist<.0001)return true;
+ const origin=camera.position.clone();origin.y-=.55;
+ raycaster.set(origin,new THREE.Vector3(dx,0,dz).normalize());
+ const solids=entityGroups.filter(g=>g.visible&&['Wall','Door'].includes(g.userData.type));
+ const hits=raycaster.intersectObjects(solids,true);
+ return !hits.length||hits[0].distance>1.05+dist;
+}
+let gameLast=performance.now();
+function gameMovementFrame(now){
+ const dt=Math.min(.05,(now-gameLast)/1000);gameLast=now;
+ if(game.active){
+  let forward=(game.keys.has('KeyW')||game.keys.has('ArrowUp')?1:0)-(game.keys.has('KeyS')||game.keys.has('ArrowDown')?1:0)-game.stickY;
+  let strafe=(game.keys.has('KeyD')||game.keys.has('ArrowRight')?1:0)-(game.keys.has('KeyA')||game.keys.has('ArrowLeft')?1:0)+game.stickX;
+  const mag=Math.hypot(forward,strafe)||1;forward/=mag;strafe/=mag;
+  const speed=game.keys.has('ShiftLeft')?13:8;
+  const dx=(-Math.sin(game.yaw)*forward+Math.cos(game.yaw)*strafe)*speed*dt;
+  const dz=(-Math.cos(game.yaw)*forward-Math.sin(game.yaw)*strafe)*speed*dt;
+  if(canWalkTo(dx,0))camera.position.x+=dx;
+  if(canWalkTo(0,dz))camera.position.z+=dz;
+  camera.position.y=game.floor*state.building.floorHeight+1.65;
+  camera.rotation.set(game.pitch,game.yaw,0);
+ }
+ requestAnimationFrame(gameMovementFrame);
+}
+requestAnimationFrame(gameMovementFrame);
+// Start with the entire villa visible, not the configuration workspace.
+showAllVilla();
 
 </script>
 </body></html>
