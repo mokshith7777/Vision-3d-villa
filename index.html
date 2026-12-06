@@ -264,7 +264,7 @@ function showAllVilla(){game.active=false;if(document.pointerLockElement)documen
 function enterVilla(floor){
  game.floor=floor;game.active=true;setFloor(floor);controls.enabled=false;
  floorGroups.forEach((g,i)=>g.visible=i===floor);
- entityGroups.forEach(g=>{g.visible=(g.userData.floor===floor)||g.userData.siteObject||g.userData.layer==='landscape'});
+ entityGroups.forEach(g=>{g.visible=((g.userData.floor===floor)||g.userData.siteObject||g.userData.layer==='landscape')&&g.userData.type!=='Door'});
  const y=floor*state.building.floorHeight+1.65;
  camera.position.set(floor===0?-4.1:0,y,floor===0?24:0);
  game.yaw=0;game.pitch=0;camera.rotation.order='YXZ';camera.rotation.set(0,0,0);
@@ -311,7 +311,7 @@ function canWalkTo(dx,dz){
  const dist=Math.hypot(dx,dz);if(dist<.0001)return true;
  const origin=camera.position.clone();origin.y-=.55;
  raycaster.set(origin,new THREE.Vector3(dx,0,dz).normalize());
- const solids=entityGroups.filter(g=>g.visible&&['Wall','Door'].includes(g.userData.type));
+ const solids=entityGroups.filter(g=>g.visible&&g.userData.type==='Wall');
  const hits=raycaster.intersectObjects(solids,true);
  return !hits.length||hits[0].distance>1.05+dist;
 }
@@ -335,6 +335,7 @@ function gameMovementFrame(now){
 requestAnimationFrame(gameMovementFrame);
 // Start with the entire villa visible, not the configuration workspace.
 showAllVilla();
+gameEl('gameIntro').style.display='grid';
 
 </script>
 </body></html>
