@@ -177,7 +177,46 @@ function addWall(name,floor,x,z,length,axis,opening=null,material='wall'){const 
  else {const lintelH=h-head;if(lintelH>.05)meshBox(g,ow,lintelH,od,ox,head+lintelH/2,oz,mats[material]);const door=addEntity(name+' door leaf','Door',floor,[ox,0,oz],{w:axis==='x'?opening.width:.16,h:head,d:axis==='z'?opening.width:.16},'wood','openings',g);meshBox(door,axis==='x'?opening.width:.12,head,axis==='z'?opening.width:.12,0,head/2,0,mats.wood);}}
  return g;}
 function addWindow(name,floor,x,z,length,axis,offset=0){return addWall(name,floor,x,z,length,axis,{type:'window',width:4,offset,sill:3,head:7});}
-function addFurniture(name,floor,x,z,w,d,h,material='wood',shape='box'){const g=addEntity(name,'Furniture',floor,[x,floor*state.building.floorHeight,z],{w,h,d},material,'furniture');if(shape==='bed'){meshBox(g,w,.65,d,0,.35,0,mats[material]);meshBox(g,w*.95,.25,d*.25,0,.8,-d*.36,mats.fabric)}else if(shape==='sofa'){meshBox(g,w,.9,d,0,.45,0,mats.fabric);meshBox(g,w,.9,.25,0,.95,-d*.38,mats[material])}else if(shape==='tree'){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,h*.55,9),mats.wood);trunk.position.y=h*.275;trunk.castShadow=true;g.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(w*.48,12,10),mats.green);crown.position.y=h*.75;crown.castShadow=true;g.add(crown)}else meshBox(g,w,h,d,0,h/2,0,mats[material]);return g}
+function addFurniture(name,floor,x,z,w,d,h,material='wood',shape='box'){
+ const g=addEntity(name,'Furniture',floor,[x,floor*state.building.floorHeight,z],{w,h,d},material,'furniture');
+ const mat=mats[material]||mats.wood, dark=mats.dark||mat;
+ if(shape==='bed'){
+  meshBox(g,w,.45,d,0,.23,0,dark);meshBox(g,w*.96,.32,d*.94,0,.58,0,mats.fabric);
+  meshBox(g,w*.9,.22,d*.24,0,.84,-d*.34,mats.fabric);
+  for(const px of [-w*.27,w*.27])meshBox(g,w*.34,.18,d*.19,px,.91,-d*.34,mats.white||mats.fabric);
+  meshBox(g,w*1.04,h*.45,.28,0,h*.45,-d*.48,mat);
+ }else if(shape==='sofa'){
+  meshBox(g,w,.48,d,0,.24,0,dark);meshBox(g,w*.92,.62,d*.52,0,.72,-d*.22,mats.fabric);
+  for(const px of [-w*.43,w*.43])meshBox(g,w*.14,.82,d,px,.41,0,mat);
+  for(let i=0;i<3;i++)meshBox(g,w*.27,.12,d*.34,-w*.29+i*w*.29,.78,-d*.08,mats.fabric);
+ }else if(shape==='chair'){
+  meshBox(g,w,.16,d,0,h*.48,0,mat);meshBox(g,w,.62,.16,0,h*.78,-d*.42,mat);
+  for(const px of [-w*.38,w*.38])for(const pz of [-d*.36,d*.36])meshBox(g,.12,h*.48,.12,px,h*.23,pz,dark);
+ }else if(shape==='table'){
+  meshBox(g,w,.18,d,0,h*.82,0,mat);
+  for(const px of [-w*.42,w*.42])for(const pz of [-d*.38,d*.38])meshBox(g,.16,h*.82,.16,px,h*.41,pz,dark);
+ }else if(shape==='lamp'){
+  meshBox(g,.16,h*.78,.16,0,h*.39,0,dark);
+  const shade=new THREE.Mesh(new THREE.CylinderGeometry(w*.45,w*.7,h*.28,16),mats.white||mats.fabric);shade.position.y=h*.88;g.add(shade);
+ }else if(shape==='tv'){
+  meshBox(g,w,.16,d,0,.08,0,mat);meshBox(g,w*.94,h*.72,.12,0,h*.58,-d*.18,dark);
+  meshBox(g,w*.9,h*.66,.035,0,h*.58,-d*.105,mats.dark||dark);
+ }else if(shape==='cabinet'){
+  meshBox(g,w,h,d,0,h/2,0,mat);
+  for(let i=0;i<Math.max(2,Math.floor(w/2));i++){const x=-w/2+(i+.5)*w/Math.max(2,Math.floor(w/2));meshBox(g,.07,h*.72,.05,x,h*.52,-d/2-.025,dark)}
+ }else if(shape==='toilet'){
+  meshBox(g,w*.78,h*.38,d*.42,0,h*.2,0,mats.white||mats.fabric);
+  const bowl=new THREE.Mesh(new THREE.SphereGeometry(w*.42,16,12),mats.white||mats.fabric);bowl.scale.set(1,.55,1.15);bowl.position.set(0,h*.34,d*.12);g.add(bowl);
+  meshBox(g,w*.72,h*.56,d*.2,0,h*.7,-d*.38,mats.white||mats.fabric);
+ }else if(shape==='sink'){
+  meshBox(g,w,h*.42,d,0,h*.21,0,mat);
+  const basin=new THREE.Mesh(new THREE.CylinderGeometry(w*.34,w*.34,.12,24),mats.white||mats.fabric);basin.position.y=h*.47;g.add(basin);
+  meshBox(g,.12,h*.3,.12,0,h*.7,-d*.35,dark);
+ }else{
+  meshBox(g,w,h,d,0,h/2,0,mat);
+ }
+ return g;
+}
 function addDimension(name,floor,x,z,len,axis){const g=addEntity(name,'Dimension',floor,[x,floor*state.building.floorHeight+.12,z],{w:len,h:.05,d:.05},'metal','dimensions');const geo=new THREE.BufferGeometry().setFromPoints(axis==='x'?[new THREE.Vector3(-len/2,0,0),new THREE.Vector3(len/2,0,0)]:[new THREE.Vector3(0,0,-len/2),new THREE.Vector3(0,0,len/2)]);const line=new THREE.Line(geo,new THREE.LineBasicMaterial({color:0xd7c08d}));g.add(line);const s=labelSprite(`${len.toFixed(1)} ft`);s.position.set(0,.4,0);s.scale.set(3.5,.9,1);g.add(s);return g}
 function makeSite(){
  // Plain, level ground only. No forest, trees, garden, road, pool or exterior decorations.
@@ -190,8 +229,8 @@ function buildFloor(f){const y=f*state.building.floorHeight,w=state.building.wid
   addWall('North perimeter wall',f,0,-d/2,w,'x',{type:'window',width:8,offset:-w*.12,sill:3,head:7});addWall('South facade',f,0,d/2,w,'x',{type:'door',width:4,offset:-w*.12,head:7});addWall('West facade',f,-w/2,0,d,'z',{type:'window',width:7,offset:-d*.2,sill:3,head:7});addWall('East facade',f,w/2,0,d,'z',{type:'window',width:8,offset:d*.2,sill:2.8,head:7.2});
   // internal partition layout and circulation
   addWall('Central partition A',f,-3,0,d*.68,'z',{type:'door',width:3,offset:4,head:7},'wall');addWall('Central partition B',f,4,-3,w*.62,'x',{type:'door',width:3,offset:-4,head:7},'wall');addWall('Service partition',f,8,10,12,'x',{type:'door',width:2.6,offset:-2,head:7},'concrete');
-  if(f===0){addFurniture('Living sectional sofa',f,-9,-10,10,3.5,2.4,'wood','sofa');addFurniture('Coffee table',f,-8,-5,4,2,1.3,'wood');addFurniture('Dining table · 6 seats',f,5,-9,7,3.5,2.5,'wood');addFurniture('Kitchen island',f,9,1,6,3,3,'stone');addFurniture('Kitchen counter',f,12,6,2,9,3,'wood');addFurniture('Guest bed',f,-9,8,7,6.5,2,'wood','bed');addFurniture('Wardrobe',f,-14,13,2,5,7,'wood');addFurniture('Stair flight',f,2,1,4,13,6,'concrete');}
-  else{addFurniture('Master king bed',f,-8,-10,8,7,2,'wood','bed');addFurniture('Bedroom 02 bed',f,8,-10,7,6,2,'wood','bed');addFurniture('Bedroom 03 bed',f,-8,7,7,6,2,'wood','bed');addFurniture('Family lounge sofa',f,8,7,9,3.5,2.4,'wood','sofa');addFurniture('Stair flight',f,2,1,4,13,6,'concrete');}
+  if(f===0){addFurniture('Living sectional sofa',f,-9,-10,10,3.5,2.4,'wood','sofa');addFurniture('Coffee table',f,-8,-5,4,2,1.3,'wood','table');addFurniture('TV console',f,-15,-13,5,1.6,2,'wood','tv');addFurniture('Lounge chair',f,-2,-7,2.6,2.8,2,'wood','chair');addFurniture('Floor lamp',f,-3,-12,.7,.7,6,'wood','lamp');addFurniture('Dining table',f,5,-9,7,3.5,2.5,'wood','table');for(let i=0;i<6;i++){const a=i*Math.PI/3;addFurniture('Dining chair '+(i+1),f,5+Math.cos(a)*4.5,-9+Math.sin(a)*3.1,1.5,1.5,2.6,'wood','chair')}addFurniture('Kitchen island',f,9,1,6,3,3,'stone','cabinet');addFurniture('Kitchen counter',f,12,6,2,9,3,'wood','cabinet');addFurniture('Guest bed',f,-9,8,7,6.5,2,'wood','bed');addFurniture('Guest wardrobe',f,-14,13,2,5,7,'wood','cabinet');addFurniture('Bathroom vanity',f,1,10,4,2,3,'wood','sink');addFurniture('Bathroom toilet',f,3,12,2,2,2.4,'wood','toilet');addFurniture('Stair flight',f,2,1,4,13,6,'concrete');}
+  else{addFurniture('Master king bed',f,-8,-10,8,7,2,'wood','bed');addFurniture('Master bedside table',f,-13,-10,1.8,1.8,2,'wood','cabinet');addFurniture('Master wardrobe',f,-14,-1,2,7,7,'wood','cabinet');addFurniture('Bedroom 02 bed',f,8,-10,7,6,2,'wood','bed');addFurniture('Bedroom 02 wardrobe',f,14,-3,2,6,7,'wood','cabinet');addFurniture('Bedroom 03 bed',f,-8,7,7,6,2,'wood','bed');addFurniture('Bedroom 03 wardrobe',f,-14,14,2,5,7,'wood','cabinet');addFurniture('Family lounge sofa',f,8,7,9,3.5,2.4,'wood','sofa');addFurniture('Family coffee table',f,8,11,4,2,1.2,'wood','table');addFurniture('Master bath vanity',f,-9,17,4,2,3,'wood','sink');addFurniture('Master bath toilet',f,-5,17,2,2,2.4,'wood','toilet');addFurniture('Stair flight',f,2,1,4,13,6,'concrete');}
  }else{
   // parapet, pergola and terrace amenities
   addWall('Terrace north parapet',f,0,-d/2,w,'x',null,'concrete');addWall('Terrace south parapet',f,0,d/2,w,'x',null,'concrete');addWall('Terrace west parapet',f,-w/2,0,d,'z',null,'concrete');addWall('Terrace east parapet',f,w/2,0,d,'z',null,'concrete');
