@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101714"><title>Vision 3D Villa — Architectural Studio</title>
+<style>
+:root{--bg:#0c1210;--panel:#141d19;--panel2:#1b2822;--line:#2b3b33;--ink:#edf3ed;--muted:#9aaca0;--accent:#b7d7b2;--gold:#c7aa78;--danger:#e3a18f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,ui-sans-serif,system-ui,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer;color:var(--ink);background:#26362e;border:1px solid #3b5145;border-radius:9px;padding:9px 12px}button:hover{background:#33483b}button.active{background:#d0e3c9;color:#142018;border-color:#d0e3c9;font-weight:700}input,select{width:100%;background:#0d1511;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px;min-width:0}label{display:block;color:var(--muted);font-size:12px;margin:10px 0 5px}.app{display:grid;grid-template-columns:300px minmax(0,1fr);height:100vh;min-height:650px}.sidebar{background:var(--panel);border-right:1px solid var(--line);padding:18px;overflow:auto}.brand{font-size:12px;letter-spacing:.18em;color:var(--accent);font-weight:800}.heading{font-size:22px;font-weight:700;margin:5px 0 2px}.sub{color:var(--muted);font-size:12px}.section{border-top:1px solid var(--line);margin-top:17px;padding-top:13px}.section h3{font-size:12px;text-transform:uppercase;letter-spacing:.12em;color:#c3d4c7;margin:0 0 8px}.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{flex:1}.workspace{min-width:0;display:grid;grid-template-rows:58px minmax(0,1fr) 48px}.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);gap:10px}.topbar .right{display:flex;gap:7px;align-items:center}.stage{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#26352c,#101713 70%)}#viewport{width:100%;height:100%;display:block}.overlay{position:absolute;left:16px;top:15px;pointer-events:none}.tag{display:inline-block;padding:6px 9px;border:1px solid #506457;border-radius:7px;background:#17231dcc;color:#dce9dc;font-size:11px;margin:0 4px 5px 0}.hint{position:absolute;right:15px;bottom:14px;background:#111b16d9;border:1px solid var(--line);border-radius:9px;padding:9px 12px;color:var(--muted);font-size:11px}.status{border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 18px;color:var(--muted);font-size:11px}.notice{background:#30291c;border:1px solid #66563a;color:#e8d7b7;padding:9px;border-radius:8px;font-size:11px;margin-top:12px}.metric{background:var(--panel2);border:1px solid var(--line);padding:9px;border-radius:8px}.metric b{display:block;font-size:16px}.metric span{font-size:10px;color:var(--muted)}.mobileTitle{display:none}
+@media(max-width:850px){.app{grid-template-columns:1fr;grid-template-rows:auto minmax(480px,1fr);height:auto;min-height:100vh}.sidebar{border-right:0;border-bottom:1px solid var(--line);max-height:46vh}.workspace{min-height:540px}.topbar{padding:0 10px}.topbar .left{display:none}.hint{max-width:70%}.status{padding:0 10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+<div class="brand">VISION / ARCHITECTURE</div><div class="heading">Villa Studio</div><div class="sub">Concept design · spatial planning · visualization</div>
+<div class="section"><h3>Site configuration</h3>
+<div class="grid2"><div><label>Plot width (ft)</label><input id="plotW" type="number" value="50" min="20" max="150" step=".5"></div><div><label>Plot depth (ft)</label><input id="plotD" type="number" value="69.7" min="20" max="150" step=".5"></div></div>
+<div class="grid2"><div class="metric"><b id="area">3,485</b><span>Plot area (sq ft)</span></div><div class="metric"><b id="cents">8.00</b><span>Land (cents)</span></div></div>
+<label>Road-facing side</label><select id="road"><option>North</option><option>South</option><option>East</option><option>West</option></select>
+<div class="notice">Provisional geometry only. The 50 × 69.7 ft dimensions are a starter model, not a surveyed boundary. Replace them with the site survey before relying on dimensions.</div>
+</div>
+<div class="section"><h3>Building envelope</h3>
+<div class="grid2"><div><label>Building width (ft)</label><input id="houseW" type="number" value="30" min="12" max="100" step=".5"></div><div><label>Building depth (ft)</label><input id="houseD" type="number" value="40" min="12" max="100" step=".5"></div></div>
+<div class="grid2"><div><label>Floor-to-floor (ft)</label><input id="floorH" type="number" value="10.5" min="8" max="16" step=".25"></div><div><label>Floors shown</label><select id="floors"><option value="3">Ground + First + Terrace</option><option value="2">Ground + First</option><option value="1">Ground only</option></select></div></div>
+<div class="actions"><button id="apply">Update model</button><button id="reset">Reset view</button></div>
+</div>
+<div class="section"><h3>View & navigation</h3>
+<div class="actions"><button class="active viewBtn" data-view="3d">3D overview</button><button class="viewBtn" data-view="plan">Plan view</button></div>
+<div class="actions" style="margin-top:7px"><button class="floorBtn active" data-floor="0">Ground</button><button class="floorBtn" data-floor="1">First</button><button class="floorBtn" data-floor="2">Terrace</button></div>
+<label>Visual style</label><select id="style"><option value="day">Soft daylight</option><option value="evening">Warm evening</option><option value="monochrome">Architectural clay</option></select>
+</div>
+<div class="section"><h3>Design objects</h3><div class="sub">Add editable concept objects to the scene.</div>
+<div class="grid2"><button id="addTree">＋ Tree</button><button id="addSeat">＋ Outdoor seat</button><button id="addBed">＋ Bed</button><button id="addLamp">＋ Garden light</button></div>
+<label>Selected object</label><div id="selection" class="metric"><span>No object selected</span></div>
+<div class="actions" style="margin-top:8px"><button id="delete">Delete selected</button><button id="export">Export design JSON</button></div>
+</div>
+<div class="section"><h3>Project brief</h3><div class="sub">8-cent site · contemporary luxury villa · forest + designed garden · ground, first and terrace. House footprint and site arrangement remain adjustable.</div></div>
+</aside>
+<main class="workspace">
+<header class="topbar"><div class="left"><b>FOREST VILLA</b> <span class="sub">/ DESIGN DEVELOPMENT</span></div><div class="sub mobileTitle">VISION 3D VILLA</div><div class="right"><span class="tag" id="modeTag">3D OVERVIEW</span><button id="save">Save locally</button></div></header>
+<section class="stage"><canvas id="viewport"></canvas><div class="overlay"><span class="tag">SITE · 8 CENTS</span><span class="tag" id="floorTag">GROUND FLOOR</span><span class="tag">CONCEPT MODEL</span></div><div class="hint">Drag to orbit · Scroll to zoom · Click objects to select</div></section>
+<footer class="status"><span id="status">Ready · provisional concept geometry</span><span>Vision 3D Villa · Design workspace</span></footer>
+</main>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const canvas=document.querySelector('#viewport'), renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#18251d');scene.fog=new THREE.Fog('#18251d',100,240);
+const camera=new THREE.PerspectiveCamera(42,1,.1,500);camera.position.set(65,58,75);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.target.set(0,5,0);controls.maxPolarAngle=Math.PI*.49;
+scene.add(new THREE.HemisphereLight(0xe6f1df,0x3c493d,2.1));const sun=new THREE.DirectionalLight(0xffedcf,3.2);sun.position.set(-35,65,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const groundMat=new THREE.MeshStandardMaterial({color:0x344b39,roughness:1}), lawnMat=new THREE.MeshStandardMaterial({color:0x52734c,roughness:1}), wallMat=new THREE.MeshStandardMaterial({color:0xe4dfd2,roughness:.82}), stoneMat=new THREE.MeshStandardMaterial({color:0x777c74,roughness:.9}), glassMat=new THREE.MeshPhysicalMaterial({color:0x8db8b0,roughness:.12,metalness:.1,transparent:true,opacity:.42}), woodMat=new THREE.MeshStandardMaterial({color:0x79583d,roughness:.65}), darkMat=new THREE.MeshStandardMaterial({color:0x27332d,roughness:.7}), leafMat=new THREE.MeshStandardMaterial({color:0x365b3d,roughness:1});
+let site=new THREE.Group();scene.add(site);let objects=[],selected=null,view='3d',floor=0,objectCount=0;
+const mat=(c,r=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+function box(parent,w,h,d,x,y,z,m,kind='building'){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;mesh.userData={kind,editable:true};parent.add(mesh);objects.push(mesh);return mesh}
+function tree(x,z,s=1){const g=new THREE.Group();g.position.set(x,0,z);site.add(g);const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35*s,.5*s,4*s,8),woodMat);trunk.position.y=2*s;trunk.castShadow=true;g.add(trunk);for(let i=0;i<3;i++){const crown=new THREE.Mesh(new THREE.SphereGeometry((2.1-i*.25)*s,12,10),leafMat);crown.position.set((i%2-.5)*.7*s,(4.3+i*.9)*s,(i-1)*.45*s);crown.castShadow=true;g.add(crown)}g.userData={kind:'tree',editable:true};objects.push(g);return g}
+function clear(){while(site.children.length){const o=site.children.pop();o.traverse?.(n=>{if(n.geometry)n.geometry.dispose()})}objects=[];selected=null;document.querySelector('#selection').innerHTML='<span>No object selected</span>'}
+function build(){
+ clear();const pw=+plotW.value||50,pd=+plotD.value||69.7,hw=Math.min(+houseW.value||30,pw-4),hd=Math.min(+houseD.value||40,pd-4),fh=+floorH.value||10.5,nf=+floors.value;
+ const siteBase=new THREE.Mesh(new THREE.BoxGeometry(pw,.5,pd),groundMat);siteBase.position.y=-.3;siteBase.receiveShadow=true;site.add(siteBase);
+ const lawn=new THREE.Mesh(new THREE.PlaneGeometry(pw-2,pd-2),lawnMat);lawn.rotation.x=-Math.PI/2;lawn.position.y=-.03;site.add(lawn);
+ const edge=mat(0x9aab91);for(const [x,z,w,d] of [[0,-pd/2,pw,.18],[0,pd/2,pw,.18],[-pw/2,0,.18,pd],[pw/2,0,.18,pd]])box(site,w,.7,d,x,.1,z,edge,'boundary');
+ // house positioned slightly toward rear; site layout is a planning placeholder
+ const hz=-pd*.08, baseY=0;
+ for(let f=0;f<nf;f++){const y=baseY+f*fh;const slab=box(site,hw,.45,hd,0,y+.1,hz,mat(f===2?0x777e76:0xb6b1a6),'slab');
+ const wallH=f===2?1.2:fh-.5;
+ if(f<2){
+  box(site,hw,wallH,.35,0,y+wallH/2+.3,hz-hd/2,wallMat);box(site,hw,wallH,.35,0,y+wallH/2+.3,hz+hd/2,wallMat);
+  box(site,.35,wallH,hd,-hw/2,y+wallH/2+.3,hz,wallMat);box(site,.35,wallH,hd,hw/2,y+wallH/2+.3,hz,wallMat);
+  // internal room dividers, kept deliberately schematic
+  box(site,hw*.52,.18,hd*.38,-hw*.24,y+wallH/2+.3,hz-hd*.12,stoneMat,'partition');
+  box(site,.18,wallH,hd*.42,hw*.08,y+wallH/2+.3,hz+hd*.27,stoneMat,'partition');
+  // windows and glazed openings
+  box(site,hw*.3,wallH*.42,.12,hw*.28,y+wallH*.57+.3,hz-hd/2-.06,glassMat,'window');
+  box(site,.12,wallH*.4,hd*.22,-hw/2-.06,y+wallH*.58+.3,hz-hd*.18,glassMat,'window');
+  // furniture proxies on ground and first floor
+  const fy=y+.4;
+  box(site,hw*.22,.65,hd*.17,-hw*.25,fy+.32,hz+hd*.24,woodMat,'furniture');
+  box(site,hw*.22,.25,hd*.25,hw*.25,fy+.13,hz-hd*.2,darkMat,'furniture');
+  box(site,hw*.12,.85,hd*.08,hw*.34,fy+.43,hz+hd*.28,woodMat,'furniture');
+ }else{
+  box(site,hw*.9,.18,hd*.85,0,y+.45,hz,stoneMat,'terrace');box(site,hw*.82,1.1,.18,0,y+1.05,hz+hd*.42,glassMat,'railing');box(site,.18,1.1,hd*.82,hw*.42,y+1.05,hz,glassMat,'railing');
+  box(site,hw*.2,.55,hd*.13,-hw*.22,y+.8,hz,woodMat,'furniture');
+ }
+ }
+ // exterior deck and approach
+ box(site,hw*.62,.18,7,0,.1,hz+hd/2+3.4,woodMat,'deck');
+ const drive=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(12,pw*.3),pd*.45),new THREE.MeshStandardMaterial({color:0x8c8b80,roughness:1}));drive.rotation.x=-Math.PI/2;drive.position.set(pw*.28,.02,pd*.27);site.add(drive);
+ // trees along boundary and garden beds
+ for(let i=0;i<8;i++){const z=-pd*.43+i*pd*.12;tree(-pw*.43,z,.75+(i%3)*.12);if(i%2===0)tree(pw*.43,z,.72)}
+ for(let i=0;i<5;i++){const shrub=new THREE.Mesh(new THREE.SphereGeometry(1.1,10,8),leafMat);shrub.scale.set(1.3,.55,.8);shrub.position.set(-pw*.25+i*2.7,.5,pd*.36);shrub.castShadow=true;site.add(shrub)}
+ // plot center marker + compass
+ const north=new THREE.ArrowHelper(new THREE.Vector3(0,0,-1),new THREE.Vector3(pw*.42,1,-pd*.4),6,0xd8e4cc,1.5,1);site.add(north);
+ updateArea();
+}
+function updateArea(){const a=(+plotW.value||0)*(+plotD.value||0);document.querySelector('#area').textContent=Math.round(a).toLocaleString('en-IN');document.querySelector('#cents').textContent=(a/435.6).toFixed(2)}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}window.addEventListener('resize',resize);resize();build();
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera)}animate();
+function setFloor(n){floor=n;document.querySelectorAll('.floorBtn').forEach(b=>b.classList.toggle('active',+b.dataset.floor===n));document.querySelector('#floorTag').textContent=['GROUND FLOOR','FIRST FLOOR','TERRACE'][n];site.children.forEach(o=>{if(o.userData?.kind==='building'||o.userData?.kind==='partition'||o.userData?.kind==='slab'||o.userData?.kind==='window'||o.userData?.kind==='furniture'||o.userData?.kind==='railing'){const y=o.position.y;o.visible=n===2?y>+floorH.value*1.7:n===1?y>+floorH.value*.65&&y<+floorH.value*2.2:y<+floorH.value*1.1}})}
+document.querySelectorAll('.floorBtn').forEach(b=>b.onclick=()=>setFloor(+b.dataset.floor));
+document.querySelectorAll('.viewBtn').forEach(b=>b.onclick=()=>{view=b.dataset.view;document.querySelectorAll('.viewBtn').forEach(x=>x.classList.toggle('active',x===b));document.querySelector('#modeTag').textContent=view==='plan'?'PLAN VIEW':'3D OVERVIEW';if(view==='plan'){camera.position.set(0,130,0.01);controls.target.set(0,0,0);camera.fov=35}else{camera.position.set(65,58,75);controls.target.set(0,5,0);camera.fov=42}camera.updateProjectionMatrix()});
+document.querySelector('#apply').onclick=()=>{build();setFloor(floor);document.querySelector('#status').textContent='Model regenerated · dimensions are provisional'};
+document.querySelector('#reset').onclick=()=>{camera.position.set(65,58,75);controls.target.set(0,5,0);camera.fov=42;camera.updateProjectionMatrix();setFloor(0)};
+document.querySelector('#reset').click();
+document.querySelector('#style').onchange=e=>{const v=e.target.value;scene.background=new THREE.Color(v==='evening'?'#332b28':v==='monochrome'?'#3b3b3b':'#18251d');sun.color.set(v==='evening'?0xffb66e:0xffedcf);sun.intensity=v==='evening'?1.6:3.2;wallMat.color.set(v==='monochrome'?0xb8b8b8:0xe4dfd2)};
+['plotW','plotD'].forEach(id=>document.getElementById(id).oninput=updateArea);
+function add(kind){const x=(Math.random()-.5)*(+plotW.value*.48),z=(Math.random()-.5)*(+plotD.value*.48);let o;if(kind==='tree')o=tree(x,z,1);else if(kind==='seat')o=box(site,4,1.4,2,x,.7,z,woodMat,'outdoor seat');else if(kind==='bed')o=box(site,6,.9,7,x,.45,z,mat(0xd4cfc4),'bed');else{o=box(site,.35,5,.35,x,2.5,z,mat(0xc6b27b),'garden light')}select(o);document.querySelector('#status').textContent=kind+' added to concept model'}
+document.querySelector('#addTree').onclick=()=>add('tree');document.querySelector('#addSeat').onclick=()=>add('seat');document.querySelector('#addBed').onclick=()=>add('bed');document.querySelector('#addLamp').onclick=()=>add('lamp');
+function select(o){selected=o;document.querySelector('#selection').innerHTML='<b>'+(o.userData.kind||'design object')+'</b><span>Selected · concept object</span>'}
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();canvas.addEventListener('pointerdown',e=>{const r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)/r.width*2-1;mouse.y=-(e.clientY-r.top)/r.height*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(objects,true);if(hits.length){let o=hits[0].object;while(o.parent&&o.parent!==site&&!o.userData.editable)o=o.parent;if(o.userData.editable)select(o)}});
+document.querySelector('#delete').onclick=()=>{if(!selected)return;site.remove(selected);objects=objects.filter(o=>o!==selected);selected=null;document.querySelector('#selection').innerHTML='<span>No object selected</span>';document.querySelector('#status').textContent='Selected object removed'};
+function project(){return {project:'Vision 3D Villa',version:1,units:'feet',site:{width:+plotW.value,depth:+plotD.value,areaSqFt:(+plotW.value)*(+plotD.value),roadFacing:road.value},building:{width:+houseW.value,depth:+houseD.value,floorToFloor:+floorH.value,floors:+floors.value,style:'Contemporary luxury villa'},brief:'8-cent plot masterplan with forest and landscaped garden. All dimensions are provisional until verified by site survey.',objects:objects.map(o=>({kind:o.userData.kind,position:{x:+o.position.x.toFixed(2),y:+o.position.y.toFixed(2),z:+o.position.z.toFixed(2)}}))}}
+document.querySelector('#export').onclick=()=>{const blob=new Blob([JSON.stringify(project(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='vision-3d-villa-design.json';a.click();URL.revokeObjectURL(a.href)};
+document.querySelector('#save').onclick=()=>{localStorage.setItem('vision3d-villa',JSON.stringify(project()));document.querySelector('#status').textContent='Project configuration saved on this device'};
+const saved=localStorage.getItem('vision3d-villa');if(saved){try{const p=JSON.parse(saved);plotW.value=p.site.width;plotD.value=p.site.depth;houseW.value=p.building.width;houseD.value=p.building.depth;floorH.value=p.building.floorToFloor;floors.value=p.building.floors;road.value=p.site.roadFacing;build()}catch{}}
+</script>
+</body></html>
