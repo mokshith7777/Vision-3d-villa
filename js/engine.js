@@ -20,7 +20,7 @@ window.AppEngine = (function () {
     cameraView: "first",
     avatar: null,
     avatarClock: 0,
-    avatarSleeping: false,
+    avatarSleeping: false,\n    avatarClimbing: false,
     avatarSleepAnchor: null,
     sunTime: 10.5,
     lightsOn: true,
@@ -643,19 +643,91 @@ window.AppEngine = (function () {
   function toggleAvatarPose() {
     if (!state.avatar) return false;
     if (state.avatarSleeping) {
-      state.avatarSleeping = false; state.avatarSleepAnchor = null;
-      state.avatar.setPose("stand"); state.cameraView = "first"; return false;
+      state.avatarSleeping = false;
+      state.avatarSleepAnchor = null;
+      state.avatar.setPose("stand");
+      state.cameraView = "third";
+      return false;
     }
-    const anchors = {
-      g_bed1: { position: new THREE.Vector3(-27.8, 8.08, -10.7), yaw: Math.PI },
-      g_bed2: { position: new THREE.Vector3(-26.0, 3.86, 11.1), yaw: Math.PI },
-      f1_bed1: { position: new THREE.Vector3(-27.8, 16.95, -9.7), yaw: Math.PI },
-      f1_bed2: { position: new THREE.Vector3(-26.8, 21.0, 16.9), yaw: Math.PI }
+    if (state.avatarClimbing) return false;
+
+    const floorY = window.VILLA_CONFIG.PLINTH_Y;
+    const firstY = window.VILLA_CONFIG.F1_Y;
+    const beds = {
+      // NW ground suite: 7.7-unit loft mattress. Approach the visible six-step ladder.
+      g_bed1: {
+        climb: [
+          new THREE.Vector3(-24.45, floorY, -7.3),
+          new THREE.Vector3(-24.45, floorY + 1.1, -7.3),
+          new THREE.Vector3(-24.45, floorY + 2.22, -7.3),
+          new THREE.Vector3(-24.45, floorY + 3.34, -7.3),
+          new THREE.Vector3(-24.45, floorY + 4.46, -7.3),
+          new THREE.Vector3(-24.45, floorY + 5.58, -7.3),
+          new THREE.Vector3(-24.45, floorY + 6.7, -7.3),
+          new THREE.Vector3(-26.0, floorY + 7.75, -9.1)
+        ],
+        bed: new THREE.Vector3(-27.8, floorY + 8.15, -10.7), yaw: Math.PI
+      },
+      // SW ground master: 90 cm platform, with pull-out step drawers at its side.
+      g_bed2: {
+        climb: [
+          new THREE.Vector3(-20.6, floorY, 10.9),
+          new THREE.Vector3(-20.6, floorY + 0.45, 10.9),
+          new THREE.Vector3(-20.6, floorY + 0.95, 10.9),
+          new THREE.Vector3(-22.2, floorY + 1.5, 10.0)
+        ],
+        bed: new THREE.Vector3(-26.0, floorY + 3.9, 11.1), yaw: Math.PI
+      },
+      // First-floor NW dual pod platform.
+      f1_bed1: {
+        climb: [
+          new THREE.Vector3(-24.0, firstY, -12.0),
+          new THREE.Vector3(-24.0, firstY + 0.65, -12.0),
+          new THREE.Vector3(-24.0, firstY + 1.3, -12.0),
+          new THREE.Vector3(-26.0, firstY + 2.35, -10.0)
+        ],
+        bed: new THREE.Vector3(-27.8, firstY + 2.8, -9.7), yaw: Math.PI
+      }
     };
-    const anchor = anchors[state.currentRoomId];
-    if (!anchor) { if (window.AppUI) window.AppUI.showToast("Enter a bedroom to use the bed interaction"); return false; }
-    state.avatarSleepAnchor = anchor; state.avatarSleeping = true;
-    state.avatar.setPose("sleep"); state.cameraView = "third"; state.vel.set(0, 0, 0); return true;
+    const route = beds[state.currentRoomId];
+    if (!route) {
+      if (window.AppUI) window.AppUI.showToast("This bed interaction is not configured for this room yet");
+      return false;
+    }
+    const dx = state.feetPos.x - route.climb[0].x;
+    const dz = state.feetPos.z - route.climb[0].z;
+    if (Math.hypot(dx, dz) > 4.2) {
+      if (window.AppUI) window.AppUI.showToast("Move beside the bed steps, then tap Climb onto bed");
+      return false;
+    }
+    state.avatarClimbing = true;
+    state.cameraView = "third";
+    state.vel.set(0, 0, 0);
+    state.avatar.setPose("climb");
+    const start = state.feetPos.clone();
+    const points = [start].concat(route.climb);
+    let segment = 0, progress = 0;
+    function climbFrame() {
+      if (!state.avatarClimbing) return;
+      const from = points[segment], to = points[segment + 1];
+      progress += 0.055;
+      const t = Math.min(1, progress);
+      state.feetPos.lerpVectors(from, to, t);
+      if (t >= 1) {
+        segment++; progress = 0;
+        if (segment >= points.length - 1) {
+          state.avatarClimbing = false;
+          state.avatarSleepAnchor = { position: route.bed, yaw: route.yaw };
+          state.avatarSleeping = true;
+          state.avatar.setPose("sleep");
+          if (window.AppUI) window.AppUI.showToast("On the mattress — resting");
+          return;
+        }
+      }
+      requestAnimationFrame(climbFrame);
+    }
+    requestAnimationFrame(climbFrame);
+    return "climbing";
   }
 
   const api = {
