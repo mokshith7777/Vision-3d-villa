@@ -173,7 +173,7 @@ window.HOUSE_CONFIG = {
         { key: "g_b1_door", label: "Room Door" },
         { key: "g_b1_cave_doors", label: "Dev Cave Sliding Doors" },
         { key: "g_b1_wardrobe", label: "Entry Wardrobe" },
-        { key: "g_b1_tv", label: "55" Smart TV" },
+        { key: "g_b1_tv", label: "55\" Smart TV" },
         { key: "g_b1_fridge", label: "Mini-Fridge" },
         { key: "g_b1_bench", label: "Window Bench Cabinets" }
       ]
