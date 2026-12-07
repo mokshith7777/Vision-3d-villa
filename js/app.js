@@ -63,6 +63,50 @@ $('time-slider').oninput=e=>setTime(Number(e.target.value));document.querySelect
 $('quality').onchange=e=>{const q=e.target.value;renderer.setPixelRatio(Math.min(devicePixelRatio,q==='high'?2:q==='low'?1:1.5));sun.shadow.mapSize.setScalar(q==='high'?2048:q==='low'?512:1024);sun.shadow.map?.dispose();sun.shadow.map=null;toast('Display quality: '+q.toUpperCase());};
 $('cutaway-toggle').onchange=e=>{cutaway=e.target.checked;floors[1].visible=!cutaway&&(activeFloor==='all'||activeFloor>=1);floors[2].visible=!cutaway&&(activeFloor==='all'||activeFloor>=2);toast(cutaway?'Architectural cutaway enabled':'Full building restored');};
 $('labels-toggle').onchange=e=>toast(e.target.checked?'Room labels enabled':'Room labels hidden');
+
+let panoramaMesh=null,panoramaActive=false,panoramaUrl=null,worldVisibility=true;
+const designRoom=$('design-room'),placedObjects=[];
+rooms.forEach((r,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=r.name+' · '+r.level;designRoom.appendChild(o);});
+function addFurniture(type){
+ const index=Number(designRoom.value||0),r=rooms[index],parent=floors[r.floor],g=new THREE.Group();
+ const x=r.pos[0]+1.25,z=r.pos[2]+.7,y=.38;
+ const wood=materials.wood,dark=materials.dark,white=materials.white;
+ if(type==='sofa'){box(g,0,0,0,2.2,.42,1, dark);box(g,0,.42,-.38,2.2,.72,.2,dark);box(g,-1.08,.35,0,.16,.6,1,wood);box(g,1.08,.35,0,.16,.6,1,wood);}
+ if(type==='bed'){box(g,0,0,0,2.1,.32,2.4,wood);box(g,0,.32,0,2,.18,2.3,white);box(g,0,.5,-.88,1.9,.24,.42,white);}
+ if(type==='table'){box(g,0,.72,0,1.5,.12,1,wood);for(const a of [-.62,.62])for(const b of [-.38,.38])box(g,a,0,b,.1,.72,.1,dark);}
+ if(type==='plant'){cylinder(g,0,0,0,.28,.34,.48,wood,12);cylinder(g,0,.48,0,.06,.08,.8,materials.leaf,8);sphere(g,0,1.05,0,.42,materials.leaf);}
+ if(type==='lamp'){cylinder(g,0,0,0,.045,.06,1.35,goldSafe(),8);sphere(g,0,1.42,0,.24,materials.gold);}
+ if(type==='cabinet'){box(g,0,0,0,1.5,1.1,.5,wood);box(g,0,.55,.27,1.38,.9,.04,materials.white);}
+ g.position.set(x,y+r.floor*3.5,z);parent.add(g);placedObjects.push({parent,group:g});
+ toast(type.toUpperCase()+' added to '+r.name);
+}
+function goldSafe(){return materials.gold;}
+document.querySelectorAll('[data-furniture]').forEach(b=>b.onclick=()=>addFurniture(b.dataset.furniture));
+$('undo-furniture').onclick=()=>{const last=placedObjects.pop();if(last){last.parent.remove(last.group);toast('Last placement removed');}else toast('Nothing to undo');};
+$('design-toggle').onclick=()=>{ $('design-panel').classList.toggle('open'); $('plan-panel').classList.remove('open'); };
+designRoom.onchange=()=>focusRoom(rooms[Number(designRoom.value)]);
+$('panorama-file').onchange=e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(!file.type.startsWith('image/')){toast('Choose an image file');return;}
+ if(panoramaUrl)URL.revokeObjectURL(panoramaUrl);
+ panoramaUrl=URL.createObjectURL(file);
+ new THREE.TextureLoader().load(panoramaUrl,texture=>{
+  texture.colorSpace=THREE.SRGBColorSpace;
+  if(panoramaMesh){scene.remove(panoramaMesh);panoramaMesh.geometry.dispose();panoramaMesh.material.dispose();}
+  panoramaMesh=new THREE.Mesh(new THREE.SphereGeometry(45,64,40),new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide}));
+  scene.add(panoramaMesh);setPanoramaMode(true);
+ },undefined,()=>toast('Panorama could not be loaded'));
+};
+function setPanoramaMode(on){
+ panoramaActive=on;
+ if(panoramaMesh)panoramaMesh.visible=on;
+ world.visible=!on;
+ if(on){setWalk(false);target.set(0,1.7,0);radius=0.1;camera.position.set(.001,1.7,.001);camera.lookAt(0,1.7,-1);$('view-title').textContent='360° room panorama';$('view-subtitle').textContent='Immersive image view · drag to look';$('location-label').textContent='PANORAMA VIEW';toast('360° panorama enabled');}
+ else{target.set(0,3,0);radius=34;theta=.7;phi=1.12;$('location-label').textContent='PROPERTY OVERVIEW';}
+}
+$('panorama-toggle').onclick=()=>{if(!panoramaMesh){$('design-panel').classList.add('open');toast('Load a 360° panorama in Design Studio first');return;}setPanoramaMode(!panoramaActive);};
+$('clear-panorama').onclick=()=>{if(panoramaMesh){scene.remove(panoramaMesh);panoramaMesh.geometry.dispose();panoramaMesh.material.map?.dispose();panoramaMesh.material.dispose();panoramaMesh=null;}if(panoramaUrl){URL.revokeObjectURL(panoramaUrl);panoramaUrl=null;}if(panoramaActive)setPanoramaMode(false);$('panorama-file').value='';toast('Panorama cleared');};
+
 let previous=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.04);previous=now;if(!orbit){const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));if(keys.w||keys.arrowup)walkPos.addScaledVector(forward,dt*5);if(keys.s||keys.arrowdown)walkPos.addScaledVector(forward,-dt*5);if(keys.a||keys.arrowleft)walkPos.addScaledVector(right,-dt*4);if(keys.d||keys.arrowright)walkPos.addScaledVector(right,dt*4);walkPos.x=THREE.MathUtils.clamp(walkPos.x,-12,12);walkPos.z=THREE.MathUtils.clamp(walkPos.z,-27,27);walkPos.y=1.7+(walkPos.z< -10?0:0);camera.position.copy(walkPos);camera.rotation.order='YXZ';camera.rotation.y=yaw;}else updateCamera();renderer.render(scene,camera);}
 renderPlan(0);setTime(16.5);requestAnimationFrame(animate);addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});setTimeout(()=>$('loading').classList.add('done'),1500);
 })();
