@@ -60,7 +60,6 @@ window.VILLA_CONFIG = {
       spawn: { x: -16.0, y: 1.6, z: -9.5, yaw: Math.PI * 0.65 },
       mapRect: { x1: -32, x2: -12, z1: -22, z2: -5 },
       navButtons: [
-        { label: "↑ Climb Loft Bed", customPos: { x: -25.5, y: 8.6, z: -10.8, yaw: -Math.PI * 0.5 } },
         { label: "↓ Inside Dev Cave", customPos: { x: -25.5, y: 1.6, z: -10.4, yaw: Math.PI * 0.5 } },
         { label: "← Exit to Ground Hall", targetRoom: "g_hall", isHubJump: true }
       ],
@@ -182,7 +181,6 @@ window.VILLA_CONFIG = {
       spawn: { x: -16.0, y: 14.2, z: 11.5, yaw: Math.PI * 0.55 },
       mapRect: { x1: -32, x2: -12, z1: 5, z2: 22 },
       navButtons: [
-        { label: "↑ Climb Upper Loft", customPos: { x: -23.0, y: 20.6, z: 13.0, yaw: Math.PI * 0.25 } },
         { label: "↓ Inside Secret Base", customPos: { x: -23.5, y: 14.2, z: 17.5, yaw: 0.0 } },
         { label: "← Exit to Grand Hall", targetRoom: "f1_hall", isHubJump: true }
       ],
