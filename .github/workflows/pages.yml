@@ -1,4 +1,4 @@
-name: Deploy static site to GitHub Pages
+name: Deploy Vision 3D Villa to GitHub Pages
 
 on:
   push:
@@ -21,22 +21,75 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout main branch by branch ref
-        uses: actions/checkout@v4
-        with:
-          ref: refs/heads/main
-          fetch-depth: 1
-
-      - name: Verify site files
+      - name: Download main branch snapshot (Git SHA-256 compatible)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          test -f index.html
-          test -f css/style.css
-          test -f js/config.js
-          test -f js/engine.js
-          test -f js/ui.js
-          test -d js/rooms
-          echo "Site root:"
-          find . -maxdepth 3 -type f -not -path './.git/*' | sort
+          set -euo pipefail
+          archive="${RUNNER_TEMP}/vision3d-main.tar.gz"
+          curl --fail --location --retry 3 --retry-delay 2 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/tarball/refs/heads/main" \
+            --output "${archive}"
+          mkdir -p site
+          tar -xzf "${archive}" --strip-components=1 -C site
+
+      - name: Verify complete website and source syntax
+        working-directory: site
+        run: |
+          set -euo pipefail
+          test -s index.html
+          test -s README.md
+          test -s css/style.css
+          test -s js/config.js
+          test -s js/engine.js
+          test -s js/ui.js
+          test -s js/rooms/bathrooms.js
+          test -s js/rooms/groundFloor.js
+          test -s js/rooms/firstFloor.js
+
+          for file in js/config.js js/engine.js js/ui.js js/rooms/*.js; do
+            node --check "$file"
+          done
+
+          python3 - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from collections import Counter
+
+          class SiteParser(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.ids = []
+                  self.refs = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if "id" in attrs:
+                      self.ids.append(attrs["id"])
+                  for key in ("src", "href"):
+                      if attrs.get(key):
+                          self.refs.append(attrs[key])
+
+          parser = SiteParser()
+          parser.feed(Path("index.html").read_text(encoding="utf-8"))
+          duplicates = [key for key, count in Counter(parser.ids).items() if count > 1]
+          if duplicates:
+              raise SystemExit(f"Duplicate HTML IDs: {duplicates}")
+          missing = []
+          for ref in parser.refs:
+              if ref.startswith(("https://", "http://", "#", "data:", "mailto:", "tel:")):
+                  continue
+              target = Path(ref.split("?", 1)[0].split("#", 1)[0])
+              if not target.is_file():
+                  missing.append(ref)
+          if missing:
+              raise SystemExit(f"Missing local HTML assets: {missing}")
+          print(f"HTML structure OK: {len(parser.ids)} unique IDs; all local asset references resolve.")
+          PY
+
+          echo "Verified site files:"
+          find . -maxdepth 4 -type f -not -path './.git/*' | sort
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
@@ -44,7 +97,7 @@ jobs:
       - name: Upload complete website
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: site
 
       - name: Deploy to GitHub Pages
         id: deployment
