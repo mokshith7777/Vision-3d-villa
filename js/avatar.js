@@ -33,6 +33,12 @@ window.VillaAvatar = (function () {
     let pose = "stand";
     function update(position, yaw, speed, time) {
       root.position.copy(position); root.rotation.y = yaw;
+      if (pose === "climb") {
+        root.rotation.z = 0;
+        legPivots.forEach((p, i) => { p.rotation.x = Math.sin(time * 9 + (i ? Math.PI : 0)) * 0.62; });
+        armPivots.forEach((p, i) => { p.rotation.x = -0.9 + Math.sin(time * 9 + (i ? Math.PI : 0)) * 0.35; });
+        return;
+      }
       if (pose === "sleep") {
         root.rotation.z = -Math.PI / 2;
         root.position.y += 0.35;
@@ -46,7 +52,7 @@ window.VillaAvatar = (function () {
       legPivots.forEach((p, i) => { p.rotation.x = Math.sin(time * 8 + (i ? Math.PI : 0)) * stride; });
       armPivots.forEach((p, i) => { p.rotation.x = -Math.sin(time * 8 + (i ? Math.PI : 0)) * stride * 0.72; });
     }
-    function setPose(next) { pose = next === "sleep" ? "sleep" : "stand"; }
+    function setPose(next) { pose = next === "sleep" || next === "climb" ? next : "stand"; }
     return { root, update, setPose, getPose: () => pose };
   }
   return { create };
