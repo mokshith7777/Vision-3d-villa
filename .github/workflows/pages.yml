@@ -102,10 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           response="${RUNNER_TEMP}/pages-settings.json"
-          code=$(curl --silent --show-error --output "${response}" --write-out "%{http_code}" \\
-            -H "Accept: application/vnd.github+json" \\
-            -H "Authorization: Bearer ${GH_TOKEN}" \\
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages")
+          code=$(curl --silent --show-error --output "${response}" --write-out "%{http_code}"              -H "Accept: application/vnd.github+json"              -H "Authorization: Bearer ${GH_TOKEN}"              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages")
           echo "GitHub Pages settings HTTP: ${code}"
           cat "${response}"
           test "${code}" = "200"
@@ -133,8 +130,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set +e
-          curl --silent --show-error --location \\
-            -H "Accept: application/vnd.github+json" \\
-            -H "Authorization: Bearer ${GH_TOKEN}" \\
-            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages/deployments/${GITHUB_SHA}"
+          curl --silent --show-error --location              -H "Accept: application/vnd.github+json"              -H "Authorization: Bearer ${GH_TOKEN}"              "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages/deployments/${GITHUB_SHA}"
           echo
