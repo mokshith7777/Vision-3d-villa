@@ -28,6 +28,7 @@ window.VillaAvatar = (function () {
     // Neck and simple hair cap keep the silhouette readable on mobile.
     make(new THREE.CylinderGeometry(0.09, 0.1, 0.16, 10), skin, root, 0, 1.67, 0);
     sphere(root, new THREE.MeshStandardMaterial({ color: 0x202027, roughness: 1 }), 0, 2.06, -0.035, 0.235, 0.12, 0.24);
+    root.scale.setScalar(2.15);
     scene.add(root);
     let pose = "stand";
     function update(position, yaw, speed, time) {
