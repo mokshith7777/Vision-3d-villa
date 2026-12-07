@@ -4,34 +4,29 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0d1117" />
-  <title>4-Cent Forest House — Interactive 3D Architectural Walkthrough</title>
+  <title>Vision 3D Villa — Luxury Villa, Pool & Outdoor Bath Pavilion</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <!-- WebGL Canvas Container -->
   <div id="canvas-container"></div>
 
-  <!-- Loading Overlay -->
   <div id="loading-screen">
     <div class="loader-card">
       <div class="loader-ring"></div>
-      <h2>4-Cent Forest House</h2>
-      <p id="loading-status">Loading 3D engine & architectural rooms…</p>
+      <h2>Vision 3D Villa</h2>
+      <p id="loading-status">Crafting wood grain, wall paint, mosaic pool & villa suites…</p>
     </div>
   </div>
 
-  <!-- Center Reticle for Touch/Click Raycasting -->
   <div id="reticle" aria-hidden="true"></div>
-
-  <!-- Interaction Toast -->
   <div id="toast" class="hidden"></div>
 
-  <!-- TOP BAR (Clean, Non-Overlapping Mobile Landscape Layout) -->
+  <!-- TOP BAR -->
   <header id="top-bar">
     <div class="top-left">
-      <button id="btn-map" class="pill-btn" title="Toggle Floor Plan Map">🗺 Map</button>
+      <button id="btn-map" class="pill-btn" title="Toggle Villa & Compound Plan">🗺 Plan</button>
       <div id="room-badge">
-        <span id="badge-floor">1st Floor</span>
+        <span id="badge-floor">Ground Floor</span>
         <span class="dot">•</span>
         <span id="badge-room">Grand Hall (Hub)</span>
       </div>
@@ -39,27 +34,27 @@
     <div class="top-right">
       <button id="btn-mode" class="pill-btn active" title="Toggle Walk / Orbit Mode">🚶 Walk</button>
       <button id="btn-fullscreen" class="pill-btn icon-only" title="Fullscreen">⛶</button>
-      <button id="btn-settings" class="pill-btn" title="Environment & Lighting">⚙ Sky</button>
+      <button id="btn-settings" class="pill-btn" title="Sky, Color Grading & Cutaway">⚙ Sky</button>
     </div>
   </header>
 
-  <!-- 2D INTERACTIVE FLOOR MAP (Hidden by default on mobile; toggles cleanly) -->
+  <!-- 2D INTERACTIVE VILLA & COMPOUND PLAN -->
   <aside id="map-panel" class="hidden">
     <div class="panel-header">
-      <span id="map-title">1ST FLOOR PLAN</span>
+      <span id="map-title">GROUND & COMPOUND PLAN</span>
       <div class="map-floor-tabs">
-        <button class="mini-tab" data-mapfloor="0">Ground</button>
-        <button class="mini-tab active" data-mapfloor="1">1st Fl</button>
+        <button class="mini-tab active" data-mapfloor="0">Ground + Pool</button>
+        <button class="mini-tab" data-mapfloor="1">1st Fl</button>
       </div>
     </div>
-    <canvas id="minimap-canvas" width="240" height="170"></canvas>
-    <p class="map-hint">Tap any room on the plan to walk there</p>
+    <canvas id="minimap-canvas" width="256" height="200"></canvas>
+    <p class="map-hint">Tap any room, pool, or outdoor bath to walk there</p>
   </aside>
 
-  <!-- SKY & ENVIRONMENT DRAWER -->
+  <!-- SKY, COLOR GRADING & CUTAWAY DRAWER -->
   <aside id="settings-drawer" class="hidden">
     <div class="panel-header">
-      <span>Environment & Cutaway</span>
+      <span>Daylight & Cutaway</span>
       <button id="btn-close-settings" class="close-x">✕</button>
     </div>
     <div class="setting-group">
@@ -74,43 +69,43 @@
     </div>
     <div class="setting-group toggle-list">
       <label class="toggle-row">
-        <span>Interior Lights</span>
+        <span>Interior & Pool Lights</span>
         <input type="checkbox" id="chk-lights" checked />
       </label>
       <label class="toggle-row">
-        <span>Roof Cutaway (Orbit View)</span>
+        <span>Roof Cutaway</span>
         <input type="checkbox" id="chk-roof" />
       </label>
       <label class="toggle-row">
-        <span>Hide 1st Floor (See Ground)</span>
+        <span>Hide 1st Floor</span>
         <input type="checkbox" id="chk-hide-f1" />
       </label>
     </div>
   </aside>
 
-  <!-- VIRTUAL ANALOG JOYSTICK (Bottom Left) -->
+  <!-- VIRTUAL ANALOG JOYSTICK -->
   <div id="joystick-zone" aria-label="Movement Joystick">
     <div id="joystick-base">
       <div id="joystick-knob"></div>
     </div>
   </div>
 
-  <!-- CONTEXT-AWARE ROOM NAVIGATION & FEATURE BAR (Bottom Center/Right) -->
-  <!-- Automatically updates based on the room you are currently inside! -->
-  <nav id="context-bar" aria-label="Room Features and Navigation">
+  <!-- CONTEXT-AWARE ROOM NAVIGATION & FEATURE BAR -->
+  <nav id="context-bar" aria-label="Room Controls and Navigation">
     <div id="context-header">
-      <span id="context-title">Hall Navigation Hub</span>
-      <span id="context-hint">Tap any door, cabinet, drawer, or shower directly in 3D</span>
+      <span id="context-title">Grand Hall — Navigation Hub</span>
+      <span id="context-hint">Tap any door, cabinet, drawer, shower, or curtain directly in 3D</span>
     </div>
     <div id="context-actions"></div>
   </nav>
 
-  <!-- Load Three.js r128 from Cloudflare CDN with automatic jsDelivr fallback -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
           onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'"></script>
   <script src="js/config.js"></script>
+  <script src="js/textures.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/rooms/bathrooms.js"></script>
+  <script src="js/rooms/outdoorPoolBath.js"></script>
   <script src="js/rooms/groundFloor.js"></script>
   <script src="js/rooms/firstFloor.js"></script>
   <script src="js/ui.js"></script>
