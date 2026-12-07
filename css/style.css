@@ -453,3 +453,17 @@ html, body {
   background: #141921;
   color: #f3f5f8;
 }
+
+/* Character controls: keep the compact HUD usable on touch screens. */
+#btn-avatar-view, #btn-avatar-pose { border-color: rgba(56, 189, 248, 0.42); }
+@media (max-width: 760px) {
+  #top-bar { align-items: flex-start; }
+  .top-right { gap: 4px; flex-wrap: wrap; justify-content: flex-end; max-width: 62vw; }
+  .top-right .pill-btn { padding: 6px 8px; font-size: 0.68rem; }
+}
+@media (max-width: 420px) {
+  #btn-avatar-view, #btn-avatar-pose { font-size: 0 !important; min-width: 36px; }
+  #btn-avatar-view::first-letter, #btn-avatar-pose::first-letter { font-size: 0.9rem; }
+  #btn-settings { font-size: 0 !important; }
+  #btn-settings::first-letter { font-size: 0.9rem; }
+}
