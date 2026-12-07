@@ -17,7 +17,7 @@ window.AppEngine = (function () {
     pmremGen: null,
     envRT: null,
     mode: "walk",
-    cameraView: "first",
+    cameraView: "third",
     avatar: null,
     avatarClock: 0,
     avatarSleeping: false,
@@ -46,7 +46,7 @@ window.AppEngine = (function () {
     bobPhase: 0,
     bobAmp: 0,
     joyX: 0,
-    joyY: 0,
+    joyY: 0,\n    touchSprint: false,
 
     // Orbit camera state
     orbitAngle: 0.82,
@@ -543,7 +543,7 @@ window.AppEngine = (function () {
         const inputLen = Math.hypot(fwd, strafe);
         if (inputLen > 1) { fwd /= inputLen; strafe /= inputLen; }
 
-        const sprintMult = (keys.ShiftLeft || keys.ShiftRight) ? 1.45 : 1.0;
+        const sprintMult = (keys.ShiftLeft || keys.ShiftRight || state.touchSprint) ? 1.55 : 1.0;
         const maxSpeed = 10.5 * state.walkSpeed * sprintMult; // ~3.2 m/s natural human walking pace
         const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
         const targetVx = (-sinY * fwd + cosY * strafe) * maxSpeed;
