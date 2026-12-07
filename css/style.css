@@ -11,3 +11,14 @@
 #plan-file{width:100%;font-size:9px;color:#c9cfc3;padding:9px 0}#plan-file::file-selector-button,#model-file::file-selector-button{background:#d2b78b;border:0;color:#172018;padding:9px 12px;margin-right:10px;font-size:8px;letter-spacing:.08em}.asset-status{font-size:8px;line-height:1.6;color:#c9bd9f;overflow-wrap:anywhere}.uploaded-floorplan{max-height:460px}.floorplan-svg [data-room]{cursor:pointer;pointer-events:all}.floorplan-svg [data-room]:hover{opacity:.8;filter:drop-shadow(0 0 3px rgba(201,169,121,.8))}.floorplan-svg [data-room].is-active{stroke:#d9bd91!important;stroke-width:3!important}
 
 #plan-file{width:100%;font-size:9px;color:#c9cfc3;padding:9px 0}#plan-file::file-selector-button,#model-file::file-selector-button{background:#d2b78b;border:0;color:#172018;padding:9px 12px;margin-right:10px;font-size:8px;letter-spacing:.08em}.asset-status{font-size:8px;line-height:1.6;color:#c9bd9f;overflow-wrap:anywhere}.uploaded-floorplan{max-height:460px}.floorplan-svg [data-room]{cursor:pointer;pointer-events:all}.floorplan-svg [data-room]:hover{opacity:.8;filter:drop-shadow(0 0 3px rgba(201,169,121,.8))}.floorplan-svg [data-room].is-active{stroke:#d9bd91!important;stroke-width:3!important}.tool#measure-toggle.active{background:rgba(201,169,121,.2);border-color:var(--gold);color:#f1d5a8}
+
+/* Dedicated panorama presentation and mobile-safe controls */
+#panorama-hud{position:fixed;z-index:30;left:50%;bottom:max(22px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:22px;padding:14px 18px;background:rgba(12,18,14,.9);border:1px solid rgba(220,194,150,.55);backdrop-filter:blur(18px);box-shadow:0 12px 45px rgba(0,0,0,.35);max-width:calc(100vw - 24px);color:#f3f0e8}
+#panorama-hud[hidden]{display:none}
+#panorama-hud strong,#panorama-hud span{display:block}
+#panorama-hud strong{font-size:10px;letter-spacing:.16em;color:#e4c99e}
+#panorama-hud span{font-size:9px;color:#c2c8bd;margin-top:5px;white-space:nowrap}
+#panorama-exit{background:#d2b78b;color:#182019;border:0;padding:12px 15px;font-size:9px;font-weight:700;letter-spacing:.12em;white-space:nowrap}
+body.panorama-mode #stage canvas{touch-action:none}
+body.panorama-mode .topbar,body.panorama-mode .intro-card,body.panorama-mode .scene-tools,body.panorama-mode .floor-dock,body.panorama-mode .bottom-info,body.panorama-mode .room-card,body.panorama-mode .side-panel,body.panorama-mode .mobile-hint{display:none!important}
+@media(max-width:520px){#panorama-hud{width:calc(100vw - 20px);gap:10px;padding:11px 10px;justify-content:space-between}#panorama-hud span{white-space:normal;max-width:155px;font-size:8px}#panorama-exit{padding:12px 10px;font-size:8px}}
