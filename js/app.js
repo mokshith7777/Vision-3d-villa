@@ -1,6 +1,8 @@
+import * as THREE_NS from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 (() => {
 'use strict';
-const THREE = window.THREE;
+const THREE = THREE_NS;
 if (!THREE) { document.getElementById('loading').innerHTML='<strong>3D ENGINE UNAVAILABLE</strong><span>Please reload with an internet connection.</span>'; return; }
 const $=id=>document.getElementById(id), scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9eaa9a); scene.fog=new THREE.Fog(0x9eaa9a,48,125);
@@ -110,6 +112,26 @@ $('labels-toggle').onchange=e=>toast(e.target.checked?'Room labels enabled':'Roo
 
 let panoramaMesh=null,panoramaActive=false,panoramaUrl=null,worldVisibility=true;
 const designRoom=$('design-room'),placedObjects=[];
+let importedModel=null;
+$('model-file').onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(!/\\.(glb|gltf)$/i.test(file.name)){toast('Choose a .glb or .gltf model');return;}
+ $('model-status').textContent='Loading '+file.name+'…';
+ try{
+  const loader=new GLTFLoader(),buffer=await file.arrayBuffer();
+  loader.parse(buffer,'',gltf=>{
+   if(importedModel){world.remove(importedModel);importedModel.traverse(o=>{if(o.isMesh)o.geometry.dispose();});}
+   importedModel=gltf.scene;
+   importedModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if('envMapIntensity' in m)m.envMapIntensity=1.1;});}}});
+   const bounds=new THREE.Box3().setFromObject(importedModel),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+   importedModel.position.x-=center.x;importedModel.position.z-=center.z;importedModel.position.y-=bounds.min.y;
+   world.add(importedModel);floors.forEach(g=>g.visible=false);exterior.visible=false;
+   const maxDim=Math.max(size.x,size.y,size.z);target.set(0,size.y*.48,0);radius=Math.max(18,maxDim*1.45);theta=.7;phi=1.08;setWalk(false);
+   $('model-status').textContent='Loaded: '+file.name+' · '+size.x.toFixed(2)+' × '+size.y.toFixed(2)+' × '+size.z.toFixed(2)+' m (source units assumed metres)';
+   $('view-title').textContent='Imported Blender model';$('view-subtitle').textContent='GLB / glTF · source dimensions preserved';toast('Blender model imported');
+  },err=>{console.error(err);$('model-status').textContent='Model could not be parsed. Export a self-contained GLB from Blender.';toast('GLB import failed');});
+ }catch(err){console.error(err);$('model-status').textContent='Import failed: '+err.message;toast('Model import failed');}
+};
 rooms.forEach((r,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=r.name+' · '+r.level;designRoom.appendChild(o);});
 function addFurniture(type){
  const index=Number(designRoom.value||0),r=rooms[index],parent=floors[r.floor],g=new THREE.Group();
