@@ -24,7 +24,7 @@ materials.stone.map=proceduralTexture('#817d72','#c9c2b3',3,3);materials.stone.r
 materials.wood.map=proceduralTexture('#76543a','#d0a06c',2,3);materials.wood.roughness=.72;
 materials.concrete.map=proceduralTexture('#aaa79b','#e4e0d3',4,4);materials.concrete.roughness=.95;
 materials.grass.map=proceduralTexture('#465c42','#8da36b',10,10);materials.grass.roughness=1;
-const world=new THREE.Group();scene.add(world);const floors=[new THREE.Group(),new THREE.Group(),new THREE.Group()];floors.forEach(g=>world.add(g));const exterior=new THREE.Group();world.add(exterior);
+const world=new THREE.Group();scene.add(world);const measurementGroup=new THREE.Group();scene.add(measurementGroup);let measureMode=false,measurePoints=[];const floors=[new THREE.Group(),new THREE.Group(),new THREE.Group()];floors.forEach(g=>world.add(g));const exterior=new THREE.Group();world.add(exterior);
 function box(parent,x,y,z,w,h,d,m,opts={}){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);mesh.position.set(x,y+h/2,z);mesh.castShadow=opts.shadow!==false;mesh.receiveShadow=true;parent.add(mesh);return mesh}
 function cylinder(parent,x,y,z,r1,r2,h,m,segments=10){const o=new THREE.Mesh(new THREE.CylinderGeometry(r1,r2,h,segments),m);o.position.set(x,y+h/2,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
 function sphere(parent,x,y,z,r,m){const o=new THREE.Mesh(new THREE.SphereGeometry(r,12,10),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
@@ -107,13 +107,25 @@ function focusRoom(r){
  if(designRoom)designRoom.value=String(selectedRoomIndex);
  renderPlan(r.floor);
 }
-function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);if(importedModel){const hasNamedFloors=modelFloorNodes.some(a=>a.length);importedModel.visible=true;if(hasNamedFloors)modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=activeFloor==='all'||i<=activeFloor));}$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}renderPlan(v==='all'?0:Number(v));}
+function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);if(!orbit&&v!=='all'){const destination=rooms.findIndex(r=>r.floor===Number(v));if(destination>=0){selectedRoomIndex=destination;walkPos.set(0,1.7+Number(v)*3.5,0);if(designRoom)designRoom.value=String(destination);}}if(importedModel){const hasNamedFloors=modelFloorNodes.some(a=>a.length);importedModel.visible=true;if(hasNamedFloors)modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=activeFloor==='all'||i<=activeFloor));}$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}renderPlan(v==='all'?0:Number(v));}
 function updateCamera(){if(orbit){const p=phi;camera.position.set(target.x+radius*Math.sin(p)*Math.sin(theta),target.y+radius*Math.cos(p),target.z+radius*Math.sin(p)*Math.cos(theta));camera.lookAt(target);}else{camera.position.copy(walkPos);camera.rotation.order='YXZ';camera.rotation.y=yaw;}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900);}
 renderer.domElement.addEventListener('pointerdown',e=>{drag=true;movedPointer=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)movedPointer=true;lastX=e.clientX;lastY=e.clientY;if(panoramaActive){panoramaYaw-=dx*.004;panoramaPitch=THREE.MathUtils.clamp(panoramaPitch-dy*.004,-1.35,1.35);camera.rotation.order='YXZ';camera.rotation.y=panoramaYaw;camera.rotation.x=panoramaPitch;}else if(orbit){theta-=dx*.005;phi=Math.max(.18,Math.min(1.48,phi+dy*.004));}else{yaw-=dx*.004;camera.rotation.x=Math.max(-1.2,Math.min(1.2,camera.rotation.x-dy*.004));}});
 renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(9,Math.min(65,radius+e.deltaY*.025));},{passive:true});
-renderer.domElement.addEventListener('click',e=>{if(movedPointer){movedPointer=false;return;}const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(world.children,true)[0];if(hit){let node=hit.object;while(node&&!Number.isInteger(node.userData.roomIndex))node=node.parent;if(node&&Number.isInteger(node.userData.roomIndex)){focusRoom(rooms[node.userData.roomIndex]);return;}let p=hit.point;const r=rooms.reduce((a,b)=>new THREE.Vector3(...a.pos).distanceTo(p)<new THREE.Vector3(...b.pos).distanceTo(p)?a:b);if(new THREE.Vector3(...r.pos).distanceTo(p)<10)focusRoom(r);}});
+function addMeasureLabel(position,distance){
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=72;const ctx=canvas.getContext('2d');
+ ctx.fillStyle='rgba(15,22,17,.88)';ctx.fillRect(0,0,256,72);ctx.strokeStyle='#d9bd91';ctx.lineWidth=2;ctx.strokeRect(2,2,252,68);
+ ctx.fillStyle='#f2e5cd';ctx.font='bold 30px Arial';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(distance.toFixed(2)+' m',128,36);
+ const texture=new THREE.CanvasTexture(canvas),sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthTest:false}));
+ sprite.position.copy(position);sprite.scale.set(2.5,.7,1);measurementGroup.add(sprite);
+}
+function handleMeasurePoint(point){
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),new THREE.MeshBasicMaterial({color:0xf2c98e}));marker.position.copy(point);measurementGroup.add(marker);measurePoints.push(point.clone());
+ if(measurePoints.length===2){const [a,b]=measurePoints,d=a.distanceTo(b),line=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),new THREE.LineBasicMaterial({color:0xf2c98e,depthTest:false}));measurementGroup.add(line);addMeasureLabel(a.clone().add(b).multiplyScalar(.5).add(new THREE.Vector3(0,.22,0)),d);toast('Measured distance: '+d.toFixed(2)+' m');measurePoints=[];}
+ else toast('First point set · select the second point');
+}
+renderer.domElement.addEventListener('click',e=>{if(movedPointer){movedPointer=false;return;}const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);const hit=raycaster.intersectObjects(world.children,true)[0];if(measureMode){if(hit)handleMeasurePoint(hit.point);else toast('Select a visible surface in the 3D model');return;}if(hit){let node=hit.object;while(node&&!Number.isInteger(node.userData.roomIndex))node=node.parent;if(node&&Number.isInteger(node.userData.roomIndex)){focusRoom(rooms[node.userData.roomIndex]);return;}let p=hit.point;const r=rooms.reduce((a,b)=>new THREE.Vector3(...a.pos).distanceTo(p)<new THREE.Vector3(...b.pos).distanceTo(p)?a:b);if(new THREE.Vector3(...r.pos).distanceTo(p)<10)focusRoom(r);}});
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Escape'){document.querySelectorAll('.side-panel').forEach(p=>p.classList.remove('open'));}});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 function setWalk(v){orbit=!v;aerialMode=false;document.querySelectorAll('[data-camera]').forEach(b=>b.classList.toggle('active',b.dataset.camera===(v?'walk':(aerialMode?'aerial':'orbit'))));$('location-label').textContent=v?'FIRST-PERSON EXPLORATION':'PROPERTY OVERVIEW';toast(v?'Walk mode · WASD to move':'Orbit mode · Drag to rotate');}
@@ -123,6 +135,7 @@ document.querySelectorAll('.floor').forEach(b=>b.onclick=()=>setFloor(b.dataset.
 $('home-camera').onclick=()=>{setWalk(false);setFloor('all');theta=.7;phi=1.12;radius=34;};
 $('enter-world').onclick=()=>{setWalk(true);walkPos.set(0,1.7,20);$('view-title').textContent='Garden approach';$('view-subtitle').textContent='First-person · Exterior';};
 $('map-toggle').onclick=()=>$('plan-panel').classList.toggle('open');$('settings-toggle').onclick=()=>$('settings-panel').classList.toggle('open');
+$('measure-toggle').onclick=()=>{measureMode=!measureMode;measurePoints=[];renderer.domElement.style.cursor=measureMode?'crosshair':'default';$('measure-toggle').classList.toggle('active',measureMode);toast(measureMode?'Measure mode · tap two points':'Measure mode off');};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=() =>$(b.dataset.close).classList.remove('open'));
 document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-plan]').forEach(x=>x.classList.toggle('selected',x===b));renderPlan(Number(b.dataset.plan));});
 $('room-close').onclick=()=>$('room-card').classList.add('hidden');
@@ -175,6 +188,15 @@ function addFurniture(type){
 }
 function goldSafe(){return materials.gold;}
 document.querySelectorAll('[data-furniture]').forEach(b=>b.onclick=()=>addFurniture(b.dataset.furniture));
+const finishColors={plaster:0xe2ded2,limestone:0xb7aa90,concrete:0x85877f,oak:0x89603d,charcoal:0x343a36};
+$('apply-finish').onclick=()=>{
+ const r=rooms[selectedRoomIndex],center=modelRoomCenters.get(selectedRoomIndex)||new THREE.Vector3(r.pos[0],r.floor*3.5,r.pos[2]),color=finishColors[$('finish-select').value],finish=materials.wall.clone();finish.color.setHex(color);
+ let changed=0;const root=importedModel||floors[r.floor];
+ root.traverse(mesh=>{if(!mesh.isMesh)return;const p=mesh.getWorldPosition(new THREE.Vector3()),near=Math.abs(p.x-center.x)<6&&Math.abs(p.z-center.z)<4;
+ const eligible=importedModel?/wall|plaster|finish/i.test(mesh.name||''):mesh.material===materials.wall;
+ if(near&&eligible){mesh.material=finish;changed++;}});
+ toast(changed?'Finish applied to '+changed+' room surfaces':'No named wall surfaces found · name Blender wall meshes with “Wall”');
+};
 $('undo-furniture').onclick=()=>{const last=placedObjects.pop();if(last){last.parent.remove(last.group);toast('Last placement removed');}else toast('Nothing to undo');};
 $('design-toggle').onclick=()=>{ $('design-panel').classList.toggle('open'); $('plan-panel').classList.remove('open'); };
 designRoom.onchange=()=>focusRoom(rooms[Number(designRoom.value)]);
@@ -193,7 +215,7 @@ $('panorama-file').onchange=e=>{
 };
 function setPanoramaMode(on){
  if(on&&!panoramaActive){panoramaSavedState={position:camera.position.clone(),rotation:camera.rotation.clone(),target:target.clone(),radius,theta,phi,orbit,walkPos:walkPos.clone(),yaw,activeFloor,selectedRoomIndex};}
- panoramaActive=on;if(panoramaMesh)panoramaMesh.visible=on;world.visible=!on;
+ panoramaActive=on;if(panoramaMesh)panoramaMesh.visible=on;world.visible=!on;measurementGroup.visible=!on;
  if(on){orbit=true;panoramaYaw=0;panoramaPitch=0;const r=rooms[selectedRoomIndex],c=modelRoomCenters.get(selectedRoomIndex)||new THREE.Vector3(r.pos[0],r.floor*3.5+1.7,r.pos[2]);panoramaMesh.position.copy(c);camera.position.set(c.x,c.y,c.z+.001);camera.rotation.set(0,0,0);camera.lookAt(c.x,c.y,c.z-1);$('view-title').textContent=r.name+' · 360°';$('view-subtitle').textContent='Photographic room view · Return to saved 3D position';$('location-label').textContent='PANORAMA / '+r.name.toUpperCase();toast('360° panorama · '+r.name);}
  else if(panoramaSavedState){const s=panoramaSavedState;camera.position.copy(s.position);camera.rotation.copy(s.rotation);target.copy(s.target);radius=s.radius;theta=s.theta;phi=s.phi;orbit=s.orbit;walkPos.copy(s.walkPos);yaw=s.yaw;activeFloor=s.activeFloor;selectedRoomIndex=s.selectedRoomIndex;floors.forEach((g,i)=>g.visible=activeFloor==='all'||i===activeFloor);panoramaSavedState=null;$('location-label').textContent='3D EXPLORATION';$('view-title').textContent=rooms[selectedRoomIndex].name;$('view-subtitle').textContent='Returned to saved camera position';}
 }
