@@ -14,15 +14,15 @@ window.VillaAvatar = (function () {
       const m = make(new THREE.SphereGeometry(1, 14, 12), material, parent, x, y, z);
       m.scale.set(sx, sy, sz); return m;
     };
-    const torso = make(new THREE.CapsuleGeometry(0.34, 0.66, 4, 10), shirt, root, 0, 1.12, 0);
+    const torso = make(new THREE.CylinderGeometry(0.34, 0.34, 0.95, 14), shirt, root, 0, 1.12, 0);
     sphere(root, skin, 0, 1.88, 0, 0.23, 0.27, 0.23);
     const legPivots = [], armPivots = [];
     for (const side of [-1, 1]) {
       const leg = new THREE.Group(); leg.position.set(side * 0.17, 0.78, 0); root.add(leg); legPivots.push(leg);
-      make(new THREE.CapsuleGeometry(0.105, 0.47, 3, 8), pants, leg, 0, -0.29, 0);
+      make(new THREE.CylinderGeometry(0.105, 0.105, 0.62, 10), pants, leg, 0, -0.29, 0);
       make(new THREE.BoxGeometry(0.22, 0.12, 0.38), shoe, leg, 0, -0.62, -0.08);
       const arm = new THREE.Group(); arm.position.set(side * 0.39, 1.48, 0); root.add(arm); armPivots.push(arm);
-      make(new THREE.CapsuleGeometry(0.085, 0.48, 3, 8), shirt, arm, 0, -0.28, 0);
+      make(new THREE.CylinderGeometry(0.085, 0.085, 0.62, 10), shirt, arm, 0, -0.28, 0);
       sphere(arm, skin, 0, -0.58, 0, 0.09, 0.12, 0.09);
     }
     // Neck and simple hair cap keep the silhouette readable on mobile.
