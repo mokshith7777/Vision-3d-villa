@@ -17,6 +17,11 @@ window.AppEngine = (function () {
     pmremGen: null,
     envRT: null,
     mode: "walk",
+    cameraView: "first",
+    avatar: null,
+    avatarClock: 0,
+    avatarSleeping: false,
+    avatarSleepAnchor: null,
     sunTime: 10.5,
     lightsOn: true,
     exposure: 1.10,
@@ -453,6 +458,7 @@ window.AppEngine = (function () {
     if (window.BuildOutdoorPoolAndBaths) window.BuildOutdoorPoolAndBaths(state.outdoorGroup, MAT, api);
 
     // Build physically accurate Capsule Colliders from untouched Villa geometry
+    state.avatar = window.VillaAvatar ? window.VillaAvatar.create(state.scene) : null;
     window.VillaCollision.buildFromScene(state.scene, state.interactives);
 
     applyQuality("auto");
@@ -578,16 +584,31 @@ window.AppEngine = (function () {
           state.feetPos.z - sinY * bobX
         );
 
-        state.camera.position.copy(state.pos);
-        state.camera.rotation.order = "YXZ";
-        state.camera.rotation.y = state.yaw;
-        state.camera.rotation.x = state.pitch;
+        if (state.cameraView === "first" && !state.avatarSleeping) {
+          state.camera.position.copy(state.pos);
+          state.camera.rotation.order = "YXZ";
+          state.camera.rotation.y = state.yaw;
+          state.camera.rotation.x = state.pitch;
+        }
       } else {
         const cx = state.orbitTarget.x + Math.cos(state.orbitAngle) * Math.cos(state.orbitPitch) * state.orbitDist;
         const cy = state.orbitTarget.y + Math.sin(state.orbitPitch) * state.orbitDist;
         const cz = state.orbitTarget.z + Math.sin(state.orbitAngle) * Math.cos(state.orbitPitch) * state.orbitDist;
         state.camera.position.set(cx, cy, cz);
         state.camera.lookAt(state.orbitTarget);
+      }
+
+      state.avatarClock += dt;
+      if (state.avatar) {
+        const avatarPos = state.avatarSleeping && state.avatarSleepAnchor ? state.avatarSleepAnchor.position : state.feetPos;
+        const avatarYaw = state.avatarSleeping && state.avatarSleepAnchor ? state.avatarSleepAnchor.yaw : state.yaw;
+        state.avatar.update(avatarPos, avatarYaw, Math.hypot(state.vel.x, state.vel.z), state.avatarClock);
+        if (state.cameraView === "third" || state.avatarSleeping) {
+          const distance = state.avatarSleeping ? 5.2 : 5.8;
+          const height = state.avatarSleeping ? 2.4 : 2.7;
+          state.camera.position.set(avatarPos.x + Math.sin(avatarYaw) * distance, avatarPos.y + height, avatarPos.z + Math.cos(avatarYaw) * distance);
+          state.camera.lookAt(avatarPos.x, avatarPos.y + (state.avatarSleeping ? 0.75 : 1.25), avatarPos.z);
+        }
       }
 
       for (let i = 0; i < state.animatedItems.length; i++) {
@@ -613,10 +634,34 @@ window.AppEngine = (function () {
     if (window.AppUI) window.AppUI.init();
   }
 
+  function toggleAvatarView() {
+    state.cameraView = state.cameraView === "first" ? "third" : "first";
+    if (state.avatarSleeping && state.cameraView === "first") state.cameraView = "third";
+    return state.cameraView;
+  }
+
+  function toggleAvatarPose() {
+    if (!state.avatar) return false;
+    if (state.avatarSleeping) {
+      state.avatarSleeping = false; state.avatarSleepAnchor = null;
+      state.avatar.setPose("stand"); state.cameraView = "first"; return false;
+    }
+    const anchors = {
+      g_bed1: { position: new THREE.Vector3(-27.8, 8.08, -10.7), yaw: Math.PI },
+      g_bed2: { position: new THREE.Vector3(-26.0, 3.86, 11.1), yaw: Math.PI },
+      f1_bed1: { position: new THREE.Vector3(-27.8, 16.95, -9.7), yaw: Math.PI },
+      f1_bed2: { position: new THREE.Vector3(-26.8, 21.0, 16.9), yaw: Math.PI }
+    };
+    const anchor = anchors[state.currentRoomId];
+    if (!anchor) { if (window.AppUI) window.AppUI.showToast("Enter a bedroom to use the bed interaction"); return false; }
+    state.avatarSleepAnchor = anchor; state.avatarSleeping = true;
+    state.avatar.setPose("sleep"); state.cameraView = "third"; state.vel.set(0, 0, 0); return true;
+  }
+
   const api = {
     state, MAT, addBox, registerInteractive, toggleInteractive,
     createHingedLeaf, createSlidingPart, updateSun, updateInteriorLights,
-    setExposure, applyQuality, goToRoom, init
+    setExposure, applyQuality, goToRoom, toggleAvatarView, toggleAvatarPose, init
   };
   return api;
 })();
