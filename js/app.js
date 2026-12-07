@@ -115,7 +115,7 @@ const designRoom=$('design-room'),placedObjects=[];
 let importedModel=null;
 $('model-file').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
- if(!/\\.(glb|gltf)$/i.test(file.name)){toast('Choose a .glb or .gltf model');return;}
+ if(!/\.(glb|gltf)$/i.test(file.name)){toast('Choose a .glb or .gltf model');return;}
  $('model-status').textContent='Loading '+file.name+'…';
  try{
   const loader=new GLTFLoader(),buffer=await file.arrayBuffer();
