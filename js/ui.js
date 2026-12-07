@@ -144,29 +144,8 @@ window.AppUI = (function () {
     base.addEventListener("pointercancel", resetStick);
   }
 
-  function setupSprint() {
-    const button = document.getElementById("btn-sprint");
-    if (!button) return;
-    const start = (event) => {
-      event.preventDefault();
-      window.AppEngine.state.touchSprint = true;
-      button.classList.add("pressed");
-      if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
-    };
-    const stop = () => {
-      window.AppEngine.state.touchSprint = false;
-      button.classList.remove("pressed");
-    };
-    button.addEventListener("pointerdown", start);
-    button.addEventListener("pointerup", stop);
-    button.addEventListener("pointercancel", stop);
-    button.addEventListener("lostpointercapture", stop);
-    window.addEventListener("blur", stop);
-  }
-
   function init() {
     setupJoystick();
-    setupSprint();
     renderContextBar(window.AppEngine.state.currentRoomId);
 
     document.getElementById("btn-map").onclick = () => {
@@ -182,21 +161,6 @@ window.AppUI = (function () {
       e.target.textContent = st.mode === "walk" ? "🚶 Walk" : "🛰 Orbit";
       e.target.classList.toggle("active", st.mode === "walk");
       showToast(st.mode === "walk" ? "Walk Mode" : "Orbit Mode — Drag to inspect Villa, Pool & Outdoor Baths");
-    };
-
-    const avatarViewBtn = document.getElementById("btn-avatar-view");
-    if (avatarViewBtn) avatarViewBtn.onclick = () => {
-      const view = window.AppEngine.toggleAvatarView();
-      avatarViewBtn.textContent = view === "third" ? "🧍 Third Person" : "👁 First Person";
-      showToast(view === "third" ? "Third-person character view" : "First-person view");
-    };
-    const avatarPoseBtn = document.getElementById("btn-avatar-pose");
-    if (avatarPoseBtn) avatarPoseBtn.onclick = () => {
-      const result = window.AppEngine.toggleAvatarPose();
-      const climbing = result === "climbing";
-      const resting = !!result && !climbing;
-      avatarPoseBtn.textContent = resting ? "↗ Get Up" : "🪜 Climb onto bed";
-      showToast(climbing ? "Climbing up to the mattress…" : resting ? "Resting on bed" : "Standing");
     };
 
     document.getElementById("btn-fullscreen").onclick = () => {

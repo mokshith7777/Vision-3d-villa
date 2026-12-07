@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0d1117" />
-  <title>VISION: Vice City Villa Life Simulator</title>
+  <title>Vision 3D Villa — Photorealistic First-Person Walkthrough</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -13,7 +13,7 @@
   <div id="loading-screen">
     <div class="loader-card">
       <div class="loader-ring"></div>
-      <h2>VISION // VICE CITY</h2>
+      <h2>Vision 3D Villa</h2>
       <p id="loading-status">Calibrating eye-level camera, PBR lighting & capsule physics…</p>
     </div>
   </div>
@@ -32,9 +32,7 @@
       </div>
     </div>
     <div class="top-right">
-      <button id="btn-mode" class="pill-btn active" title="Movement mode">🚶 Explore</button>
-      <button id="btn-avatar-view" class="pill-btn active" title="Switch camera view">🧍 Third Person</button>
-      <button id="btn-avatar-pose" class="pill-btn" title="Context action: bed interaction">🛏 Bed</button>
+      <button id="btn-mode" class="pill-btn active" title="Toggle Walk / Orbit Mode">🚶 Walk</button>
       <button id="btn-fullscreen" class="pill-btn icon-only" title="Fullscreen">⛶</button>
       <button id="btn-settings" class="pill-btn" title="Camera, Lighting & Quality">⚙ Settings</button>
     </div>
@@ -122,7 +120,6 @@
   </aside>
 
   <!-- VIRTUAL ANALOG JOYSTICK -->
-  <button id="btn-sprint" class="game-control sprint-control" aria-label="Hold to sprint">RUN</button>
   <div id="joystick-zone" aria-label="Movement Joystick">
     <div id="joystick-base">
       <div id="joystick-knob"></div>
@@ -130,10 +127,10 @@
   </div>
 
   <!-- CONTEXT-AWARE ROOM NAVIGATION & FEATURE BAR -->
-  <nav id="context-bar" aria-label="Nearby actions and navigation">
+  <nav id="context-bar" aria-label="Room Controls and Navigation">
     <div id="context-header">
       <span id="context-title">Grand Hall — Navigation Hub</span>
-      <span id="context-hint">Move: joystick / WASD · Look: drag · Interact: tap a highlighted object</span>
+      <span id="context-hint">WASD / Joystick to walk • Drag or Click to look • Tap objects to interact</span>
     </div>
     <div id="context-actions"></div>
   </nav>
@@ -143,7 +140,6 @@
   <script src="js/config.js"></script>
   <script src="js/textures.js"></script>
   <script src="js/collision.js"></script>
-  <script src="js/avatar.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/rooms/bathrooms.js"></script>
   <script src="js/rooms/outdoorPoolBath.js"></script>

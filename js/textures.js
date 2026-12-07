@@ -16,16 +16,13 @@ window.VillaTextures = (function () {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repX, repY);
-    tex.anisotropy = 8;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
+    tex.anisotropy = 4;
     return tex;
   }
 
   // Realistic Painted Wall Texture (Visible eggshell roller plaster micro-grain!)
   function wallPaintTex(baseHex, fleckA, fleckB, rep = 6) {
-    return makeCanvasTex(1024, 1024, (ctx, w, h) => {
+    return makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 3800; i++) {
@@ -45,7 +42,7 @@ window.VillaTextures = (function () {
 
   // Clearly Visible Grained Woodwork Texture (with wood fibers, knots & plank seams)
   function woodTex(baseHex, grainDark, grainLight, planks = true, repX = 2, repY = 2) {
-    return makeCanvasTex(1024, 1024, (ctx, w, h) => {
+    return makeCanvasTex(512, 512, (ctx, w, h) => {
       ctx.fillStyle = baseHex;
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 360; i++) {
@@ -84,7 +81,7 @@ window.VillaTextures = (function () {
   // Authentic Real-World Swimming Pool Glass Mosaic Tiles (1x1" cerulean/turquoise/cobalt grid)
   function poolMosaicTex(repX = 10, repY = 6) {
     const palette = ["#0e7490", "#0891b2", "#06b6d4", "#22d3ee", "#0284c7", "#0369a1", "#14b8a6", "#38bdf8"];
-    return makeCanvasTex(1024, 1024, (ctx, w, h) => {
+    return makeCanvasTex(256, 256, (ctx, w, h) => {
       ctx.fillStyle = "#e2f5fa"; // Crisp light waterproof pool grout
       ctx.fillRect(0, 0, w, h);
       const step = 16;
@@ -146,7 +143,7 @@ window.VillaTextures = (function () {
   }
 
   function rattanTex() {
-    return makeCanvasTex(512, 512, (ctx, w, h) => {
+    return makeCanvasTex(128, 128, (ctx, w, h) => {
       ctx.fillStyle = "#d5b683";
       ctx.fillRect(0, 0, w, h);
       ctx.strokeStyle = "#916d3b";
@@ -186,8 +183,8 @@ window.VillaTextures = (function () {
 
     return {
       // Clearly Painted Architectural Walls (Matte Roller Stipple + Bump)
-      wall: m(0xffffff, 0.88, 0.01, { map: wallMap, bumpMap: wallMap, bumpScale: 0.012 }),
-      wallWarm: m(0xffffff, 0.86, 0.01, { map: wallWarmMap, bumpMap: wallWarmMap, bumpScale: 0.014 }),
+      wall: m(0xffffff, 0.88, 0.01, { map: wallMap, bumpMap: wallMap, bumpScale: 0.03 }),
+      wallWarm: m(0xffffff, 0.86, 0.01, { map: wallWarmMap, bumpMap: wallWarmMap, bumpScale: 0.035 }),
       wallAccent: m(0xffffff, 0.85, 0.02, { map: wallPaintTex("#d5d9d2", "#bdc3b9", "#eaede8", 5) }),
       ceiling: m(0xfaf8f5, 0.92, 0.0),
 
