@@ -144,8 +144,28 @@ window.AppUI = (function () {
     base.addEventListener("pointercancel", resetStick);
   }
 
+  function setupSprint() {
+    const button = document.getElementById("btn-sprint");
+    if (!button) return;
+    const start = (event) => {
+      event.preventDefault();
+      window.AppEngine.state.touchSprint = true;
+      button.classList.add("pressed");
+    };
+    const stop = () => {
+      window.AppEngine.state.touchSprint = false;
+      button.classList.remove("pressed");
+    };
+    button.addEventListener("pointerdown", start);
+    button.addEventListener("pointerup", stop);
+    button.addEventListener("pointercancel", stop);
+    button.addEventListener("lostpointercapture", stop);
+    window.addEventListener("blur", stop);
+  }
+
   function init() {
     setupJoystick();
+    setupSprint();
     renderContextBar(window.AppEngine.state.currentRoomId);
 
     document.getElementById("btn-map").onclick = () => {
