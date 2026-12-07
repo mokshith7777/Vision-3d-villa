@@ -163,6 +163,19 @@ window.AppUI = (function () {
       showToast(st.mode === "walk" ? "Walk Mode" : "Orbit Mode — Drag to inspect Villa, Pool & Outdoor Baths");
     };
 
+    const avatarViewBtn = document.getElementById("btn-avatar-view");
+    if (avatarViewBtn) avatarViewBtn.onclick = () => {
+      const view = window.AppEngine.toggleAvatarView();
+      avatarViewBtn.textContent = view === "third" ? "👁 First Person" : "🧍 Character";
+      showToast(view === "third" ? "Third-person character view" : "First-person view");
+    };
+    const avatarPoseBtn = document.getElementById("btn-avatar-pose");
+    if (avatarPoseBtn) avatarPoseBtn.onclick = () => {
+      const sleeping = window.AppEngine.toggleAvatarPose();
+      avatarPoseBtn.textContent = sleeping ? "↗ Get Up" : "🛏 Lie Down";
+      showToast(sleeping ? "Resting on bed" : "Standing");
+    };
+
     document.getElementById("btn-fullscreen").onclick = () => {
       if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
       else document.exitFullscreen?.().catch(() => {});
