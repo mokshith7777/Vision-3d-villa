@@ -46,7 +46,8 @@ window.AppEngine = (function () {
     bobPhase: 0,
     bobAmp: 0,
     joyX: 0,
-    joyY: 0,\n    touchSprint: false,
+    joyY: 0,
+    touchSprint: false,
 
     // Orbit camera state
     orbitAngle: 0.82,
