@@ -666,6 +666,8 @@ window.AppEngine = (function () {
             state.avatarSleepAnchor = null;
             state.avatarClimbPath = null;
             state.avatar.setPose("stand");
+            const actionBtn = document.getElementById("btn-avatar-pose");
+            if (actionBtn) { actionBtn.textContent = "🛏 Climb onto bed"; actionBtn.disabled = false; }
             if (window.AppUI) window.AppUI.showToast("Back on the bedroom floor");
             return;
           }
@@ -713,6 +715,18 @@ window.AppEngine = (function () {
           new THREE.Vector3(-26.0, firstY + 2.35, -10.0)
         ],
         bed: new THREE.Vector3(-27.8, firstY + 2.8, -9.7), yaw: Math.PI
+      },
+      // First-floor mezzanine bed: use the four visible pull-out storage steps.
+      f1_bed2: {
+        climb: [
+          new THREE.Vector3(-15.2, firstY, 11.1),
+          new THREE.Vector3(-15.2, firstY + 1.5, 11.1),
+          new THREE.Vector3(-15.2, firstY + 3.0, 12.35),
+          new THREE.Vector3(-15.2, firstY + 4.5, 13.6),
+          new THREE.Vector3(-18.0, firstY + 6.0, 15.0),
+          new THREE.Vector3(-24.5, firstY + 7.35, 16.9)
+        ],
+        bed: new THREE.Vector3(-26.8, firstY + 7.55, 16.9), yaw: Math.PI
       }
     };
     const route = beds[state.currentRoomId];
@@ -727,6 +741,8 @@ window.AppEngine = (function () {
       return false;
     }
     state.avatarClimbing = true;
+    const actionBtn = document.getElementById("btn-avatar-pose");
+    if (actionBtn) { actionBtn.textContent = "🪜 Climbing…"; actionBtn.disabled = true; }
     state.avatarClimbPath = [state.feetPos.clone()].concat(route.climb);
     state.cameraView = "third";
     state.vel.set(0, 0, 0);
@@ -747,6 +763,8 @@ window.AppEngine = (function () {
           state.avatarSleepAnchor = { position: route.bed, yaw: route.yaw };
           state.avatarSleeping = true;
           state.avatar.setPose("sleep");
+          const actionBtn = document.getElementById("btn-avatar-pose");
+          if (actionBtn) { actionBtn.textContent = "↗ Get Up"; actionBtn.disabled = false; }
           if (window.AppUI) window.AppUI.showToast("On the mattress — resting");
           return;
         }
