@@ -37,7 +37,9 @@ jobs:
           test -s README.md
           test -s css/style.css
           test -s js/app.js
-          node --check js/app.js
+          node --input-type=module --check < js/app.js
+          curl --fail --silent --show-error --head https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js >/dev/null
+          curl --fail --silent --show-error --head https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js >/dev/null
           python3 - <<'PY'
           from html.parser import HTMLParser
           from pathlib import Path
