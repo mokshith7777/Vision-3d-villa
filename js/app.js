@@ -100,14 +100,14 @@ function renderPlan(f){
  el.querySelectorAll('[data-room]').forEach(node=>node.addEventListener('click',()=>focusRoom(rooms[Number(node.dataset.room)])));
 }
 function focusRoom(r){
- selectedRoomIndex=rooms.indexOf(r);activeFloor=r.floor;floors.forEach((g,i)=>g.visible=i===r.floor);
+ selectedRoomIndex=rooms.indexOf(r);activeFloor=r.floor;floors.forEach((g,i)=>g.visible=i===r.floor);document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(r.floor)));document.querySelectorAll('[data-plan]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.plan)===r.floor));
  const modelCenter=modelRoomCenters.get(selectedRoomIndex);if(modelCenter)target.copy(modelCenter);else if(!modelCenter)target.set(...r.pos);if(importedModel&&modelFloorNodes.some(a=>a.length))modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=i===r.floor));$('view-title').textContent=r.name;$('view-subtitle').textContent=r.level+' · '+r.area;$('location-label').textContent=r.level+' / '+r.name.toUpperCase();
  $('room-name').textContent=r.name;$('room-description').textContent=r.desc;$('room-size').textContent=r.area;$('room-level').textContent=r.level;$('room-card').classList.remove('hidden');$('plan-panel').classList.remove('open');
  if(!orbit){const c=modelCenter||new THREE.Vector3(r.pos[0],1.7+r.floor*3.5,r.pos[2]);walkPos.set(c.x,c.y,c.z+1.8);}
  if(designRoom)designRoom.value=String(selectedRoomIndex);
  renderPlan(r.floor);
 }
-function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);if(!orbit&&v!=='all'){const destination=rooms.findIndex(r=>r.floor===Number(v));if(destination>=0){selectedRoomIndex=destination;walkPos.set(0,1.7+Number(v)*3.5,0);if(designRoom)designRoom.value=String(destination);}}if(importedModel){const hasNamedFloors=modelFloorNodes.some(a=>a.length);importedModel.visible=true;if(hasNamedFloors)modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=activeFloor==='all'||i<=activeFloor));}$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}renderPlan(v==='all'?0:Number(v));}
+function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);if(!orbit&&v!=='all'){const destination=rooms.findIndex(r=>r.floor===Number(v));if(destination>=0){selectedRoomIndex=destination;walkPos.set(0,1.7+Number(v)*3.5,0);if(designRoom)designRoom.value=String(destination);}}if(importedModel){const hasNamedFloors=modelFloorNodes.some(a=>a.length);importedModel.visible=true;if(hasNamedFloors)modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=activeFloor==='all'||i<=activeFloor));}$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}document.querySelectorAll('[data-plan]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.plan)===(v==='all'?0:Number(v))));renderPlan(v==='all'?0:Number(v));}
 function updateCamera(){if(orbit){const p=phi;camera.position.set(target.x+radius*Math.sin(p)*Math.sin(theta),target.y+radius*Math.cos(p),target.z+radius*Math.sin(p)*Math.cos(theta));camera.lookAt(target);}else{camera.position.copy(walkPos);camera.rotation.order='YXZ';camera.rotation.y=yaw;}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900);}
 renderer.domElement.addEventListener('pointerdown',e=>{drag=true;movedPointer=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
@@ -137,7 +137,7 @@ $('enter-world').onclick=()=>{setWalk(true);walkPos.set(0,1.7,20);$('view-title'
 $('map-toggle').onclick=()=>$('plan-panel').classList.toggle('open');$('settings-toggle').onclick=()=>$('settings-panel').classList.toggle('open');
 $('measure-toggle').onclick=()=>{measureMode=!measureMode;measurePoints=[];renderer.domElement.style.cursor=measureMode?'crosshair':'default';$('measure-toggle').classList.toggle('active',measureMode);toast(measureMode?'Measure mode · tap two points':'Measure mode off');};
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=() =>$(b.dataset.close).classList.remove('open'));
-document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-plan]').forEach(x=>x.classList.toggle('selected',x===b));renderPlan(Number(b.dataset.plan));});
+document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>setFloor(b.dataset.plan));
 $('room-close').onclick=()=>$('room-card').classList.add('hidden');
 function stepRoom(direction){const floorRooms=rooms.filter(r=>r.floor===rooms[selectedRoomIndex].floor),idx=floorRooms.indexOf(rooms[selectedRoomIndex]),next=floorRooms[(idx+direction+floorRooms.length)%floorRooms.length];focusRoom(next);if(!orbit)toast('Door navigation · '+next.name);}
 $('previous-room').onclick=()=>stepRoom(-1);$('next-room').onclick=()=>stepRoom(1);
@@ -183,7 +183,7 @@ function addFurniture(type){
  if(type==='plant'){cylinder(g,0,0,0,.28,.34,.48,wood,12);cylinder(g,0,.48,0,.06,.08,.8,materials.leaf,8);sphere(g,0,1.05,0,.42,materials.leaf);}
  if(type==='lamp'){cylinder(g,0,0,0,.045,.06,1.35,goldSafe(),8);sphere(g,0,1.42,0,.24,materials.gold);}
  if(type==='cabinet'){box(g,0,0,0,1.5,1.1,.5,wood);box(g,0,.55,.27,1.38,.9,.04,materials.white);}
- if(importedModel){const modelParent=world;g.position.set(x,c?c.y-1:r.floor*3.5+y,z);modelParent.add(g);placedObjects.push({parent:modelParent,group:g});}else{g.position.set(x,y+r.floor*3.5,z);parent.add(g);placedObjects.push({parent,group:g});}
+ if(importedModel){const modelParent=world;g.position.set(x,c?c.y-1:r.floor*3.5+y,z);modelParent.add(g);placedObjects.push({parent:modelParent,group:g});}else{g.position.set(x,y,z);parent.add(g);placedObjects.push({parent,group:g});}
  toast(type.toUpperCase()+' added to '+r.name);
 }
 function goldSafe(){return materials.gold;}
