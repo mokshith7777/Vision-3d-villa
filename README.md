@@ -10,6 +10,8 @@ A browser-based Three.js architectural walkthrough combining a navigable 3D scen
 - Import a dimensioned architectural SVG; room IDs are clickable when they match the supported room names
 - Doorway openings, threshold markers and room-to-room navigation controls
 - Furniture concept placement with undo
+- Two-point 3D distance measurement in model units
+- Room-level finish application for named wall surfaces
 - Import Blender `.glb` / `.gltf` files; source scale is preserved and model bounds are reported
 - Optional named Blender floor groups: `GROUND`, `FIRST`, `TERRACE`
 - Optional named room meshes/groups: `Grand_Living`, `Dining_Kitchen`, `Primary_Suite`, `Family_Lounge`, `Upper_Lounge`, `Bedroom_Suite`, `Bedroom_02`, `Terrace_Lounge`
@@ -21,7 +23,7 @@ A browser-based Three.js architectural walkthrough combining a navigable 3D scen
 
 The built-in villa is still a procedural concept model. Its 10 × 7 m room shells are illustrative model dimensions, not measured dimensions of the actual property. Do not use them for construction, quotations or approvals. Accurate room dimensions and floor plans require the approved CAD/SVG/PDF drawings or a verified measured survey. Upload a dimensioned SVG for the plan view and a Blender-exported GLB for the 3D geometry.
 
-The imported GLB must use metres, have its origin sensibly placed, and pack its texture images. Name floor collections/groups and room objects using the supported names above if you want automatic floor visibility and room focusing. GLB is preferred over glTF because it can package material textures in one file.
+The imported GLB must use metres, have its origin sensibly placed, and pack its texture images. Named room meshes are used for room camera focus; named wall meshes allow room finish changes. The floor selector can isolate groups named `GROUND`, `FIRST` and `TERRACE`. Name floor collections/groups and room objects using the supported names above if you want automatic floor visibility and room focusing. GLB is preferred over glTF because it can package material textures in one file.
 
 ## 360° photographic layer
 
