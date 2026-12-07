@@ -168,11 +168,13 @@ window.AppEngine = (function () {
       state.renderer.shadowMap.enabled = true;
       state.sunLight.castShadow = true;
       state.sunLight.shadow.mapSize.set(2048, 2048);
+      state.sunLight.shadow.radius = 5;
     } else if (resolved === "medium") {
       state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
       state.renderer.shadowMap.enabled = true;
       state.sunLight.castShadow = true;
       state.sunLight.shadow.mapSize.set(1024, 1024);
+      state.sunLight.shadow.radius = 3;
     } else {
       state.renderer.setPixelRatio(1.0);
       state.renderer.shadowMap.enabled = false;
@@ -400,8 +402,12 @@ window.AppEngine = (function () {
     state.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     state.renderer.setSize(window.innerWidth, window.innerHeight);
     state.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    state.renderer.outputEncoding = THREE.sRGBEncoding;
+    state.renderer.physicallyCorrectLights = true;
+    state.renderer.gammaFactor = 2.2;
     state.renderer.toneMappingExposure = state.exposure;
     state.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    state.renderer.shadowMap.autoUpdate = true;
     container.appendChild(state.renderer.domElement);
 
     state.pmremGen = new THREE.PMREMGenerator(state.renderer);
