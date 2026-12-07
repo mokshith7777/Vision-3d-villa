@@ -73,7 +73,7 @@ $('plan-file').onchange=async e=>{
   if(doc.querySelector('parsererror')||doc.documentElement.nodeName.toLowerCase()!=='svg')throw new Error('Invalid SVG document');
   const root=doc.documentElement;
   root.querySelectorAll('script,style,foreignObject,iframe,object,embed,link').forEach(n=>n.remove());
-  root.querySelectorAll('*').forEach(node=>Array.from(node.attributes).forEach(attr=>{
+  [root,...root.querySelectorAll('*')].forEach(node=>Array.from(node.attributes).forEach(attr=>{
    const name=attr.name.toLowerCase(),value=attr.value.trim();
    if(name.startsWith('on')||name==='style'||((name==='href'||name==='xlink:href')&&!value.startsWith('#')))node.removeAttribute(attr.name);
   }));
