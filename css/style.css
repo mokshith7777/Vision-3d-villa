@@ -430,3 +430,26 @@ html, body {
   #joystick-knob { width: 32px; height: 32px; }
   #context-bar { left: 98px; right: 10px; bottom: 10px; padding: 7px 8px; }
 }
+
+/* v3 Scrollable Settings Drawer & Select Control */
+#settings-drawer {
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.select-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  outline: none;
+}
+
+.select-input option {
+  background: #141921;
+  color: #f3f5f8;
+}

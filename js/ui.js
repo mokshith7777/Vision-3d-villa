@@ -207,6 +207,65 @@ window.AppUI = (function () {
       window.AppEngine.state.firstFloorGroup.visible = !e.target.checked;
       window.AppEngine.state.roofGroup.visible = !e.target.checked && !document.getElementById("chk-roof").checked;
     };
+
+    // v3 First-Person Camera, Exposure & Quality Controls
+    const expSlider = document.getElementById("exposure-slider");
+    const expLabel = document.getElementById("exposure-label");
+    if (expSlider) {
+      expSlider.oninput = (e) => {
+        const v = parseFloat(e.target.value);
+        expLabel.textContent = v.toFixed(2);
+        window.AppEngine.setExposure(v);
+      };
+    }
+
+    const eyeSlider = document.getElementById("eye-slider");
+    const eyeLabel = document.getElementById("eye-label");
+    if (eyeSlider) {
+      eyeSlider.oninput = (e) => {
+        const ft = parseFloat(e.target.value);
+        const wholeFt = Math.floor(ft);
+        const inches = Math.round((ft - wholeFt) * 12);
+        const meters = (ft * 0.3048).toFixed(2);
+        eyeLabel.textContent = `${wholeFt}'${inches}" (${meters}m)`;
+        window.AppEngine.state.eyeHeight = ft;
+      };
+    }
+
+    const sensSlider = document.getElementById("sens-slider");
+    const sensLabel = document.getElementById("sens-label");
+    if (sensSlider) {
+      sensSlider.oninput = (e) => {
+        const v = parseFloat(e.target.value);
+        sensLabel.textContent = `${v.toFixed(1)}x`;
+        window.AppEngine.state.sensitivity = v;
+      };
+    }
+
+    const speedSlider = document.getElementById("speed-slider");
+    const speedLabel = document.getElementById("speed-label");
+    if (speedSlider) {
+      speedSlider.oninput = (e) => {
+        const v = parseFloat(e.target.value);
+        speedLabel.textContent = `${v.toFixed(1)}x`;
+        window.AppEngine.state.walkSpeed = v;
+      };
+    }
+
+    const chkBob = document.getElementById("chk-headbob");
+    if (chkBob) {
+      chkBob.onchange = (e) => {
+        window.AppEngine.state.headBobEnabled = e.target.checked;
+      };
+    }
+
+    const qualSelect = document.getElementById("quality-select");
+    if (qualSelect) {
+      qualSelect.onchange = (e) => {
+        window.AppEngine.applyQuality(e.target.value);
+        showToast(`Graphics Quality: ${e.target.value.toUpperCase()}`);
+      };
+    }
   }
 
   return { init, onRoomChanged, refreshContextButtons, drawMinimap, showToast };

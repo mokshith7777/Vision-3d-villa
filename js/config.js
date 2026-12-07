@@ -12,7 +12,7 @@ window.VILLA_CONFIG = {
   PLINTH_Y: 1.6,
   F1_Y: 14.2,
   ROOF_Y: 26.8,
-  EYE_HEIGHT: 5.4,
+  EYE_HEIGHT: 5.5, // 5 feet 6 inches (1.68m) human eye-level
 
   ROOMS: {
     // ===================== GROUND FLOOR (IDENTICAL PLAN TO 1ST FLOOR) =====================

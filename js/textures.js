@@ -206,8 +206,8 @@ window.VillaTextures = (function () {
       fabricPoolBlue: m(0x0ea5e9, 0.86, 0.0),
 
       // Marble, Bathroom Glossy Tiles & Travertine Coping
-      marble: m(0xffffff, 0.24, 0.04, { map: marbleTex("#f4f1eb", "#bdb6aa", true, 5) }),
-      bathTile: m(0xffffff, 0.18, 0.05, { map: marbleTex("#e6e0d5", "#bbb2a4", true, 3) }),
+      marble: m(0xffffff, 0.18, 0.06, { map: marbleTex("#f4f1eb", "#bdb6aa", true, 5), envMapIntensity: 0.85 }),
+      bathTile: m(0xffffff, 0.14, 0.06, { map: marbleTex("#e6e0d5", "#bbb2a4", true, 3), envMapIntensity: 0.9 }),
       bathFloor: m(0xffffff, 0.26, 0.04, { map: marbleTex("#d9d1c4", "#b0a799", true, 3) }),
       travertine: m(0xffffff, 0.62, 0.02, { map: marbleTex("#e6dccb", "#c4b69f", true, 6) }),
       driveway: m(0xffffff, 0.84, 0.02, { map: marbleTex("#c3bdb2", "#a59e92", true, 8) }),
@@ -228,10 +228,10 @@ window.VillaTextures = (function () {
       poolWaterMap: poolWaterMap,
 
       // Glass, Mirrors, LEDs & Screens
-      glass: new THREE.MeshStandardMaterial({ color: 0xd9f0ff, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.32 }),
+      glass: new THREE.MeshStandardMaterial({ color: 0xd9f0ff, roughness: 0.06, metalness: 0.15, transparent: true, opacity: 0.30, envMapIntensity: 1.3 }),
       frostedGlass: new THREE.MeshStandardMaterial({ color: 0xe6eef2, roughness: 0.38, metalness: 0.05, transparent: true, opacity: 0.58 }),
       flutedGlass: new THREE.MeshStandardMaterial({ color: 0xdbe6ec, roughness: 0.26, metalness: 0.08, transparent: true, opacity: 0.52 }),
-      mirror: new THREE.MeshStandardMaterial({ color: 0xdde8ee, roughness: 0.06, metalness: 0.92 }),
+      mirror: new THREE.MeshStandardMaterial({ color: 0xe6eff5, roughness: 0.04, metalness: 0.96, envMapIntensity: 1.4 }),
       ledWarm: new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffd584, emissiveIntensity: 1.35, roughness: 0.2 }),
       ledCool: new THREE.MeshStandardMaterial({ color: 0xe0f7ff, emissive: 0x7dd3fc, emissiveIntensity: 1.25, roughness: 0.2 }),
       ledPool: new THREE.MeshStandardMaterial({ color: 0xa5f3fc, emissive: 0x22d3ee, emissiveIntensity: 1.6, roughness: 0.15 }),

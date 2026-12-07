@@ -1,9 +1,10 @@
 /**
- * Vision 3D Villa v2 Engine:
- *   - Identical Ground & First Floor Structural Plan
- *   - Grand Open-Riser Floating Staircase in the West-Center Bay (where bathrooms used to be!)
- *   - Outdoor Swimming Pool + Decorated Dressing Pavilion + 2 Outdoor Bathrooms in Compound
- *   - Strict 4-Light Mobile-Safe GPU Budget + Animated Pool Water Caustics
+ * Vision 3D Villa v3 Engine:
+ *   - 100% Preserved Villa Geometry, Rooms, Stairs, Pool & Outdoor Bath Pavilion
+ *   - Real Human Eye-Level First-Person Camera (5'6" / 1.68m default, adjustable)
+ *   - Natural Walking Head-Bob, Smooth Acceleration/Deceleration, Smooth Look Damping
+ *   - Physically Accurate Capsule Collision (js/collision.js)
+ *   - Photorealistic PMREM Reflections, Adaptive Soft Shadows & Mobile Quality Scaling
  */
 window.AppEngine = (function () {
   const CFG = window.VILLA_CONFIG;
@@ -13,17 +14,35 @@ window.AppEngine = (function () {
     scene: null,
     camera: null,
     renderer: null,
+    pmremGen: null,
+    envRT: null,
     mode: "walk",
     sunTime: 10.5,
     lightsOn: true,
+    exposure: 1.10,
+    quality: "auto",
     currentRoomId: "g_hall",
 
+    // Human First-Person Camera Parameters
+    eyeHeight: CFG.EYE_HEIGHT, // 5.5 ft (5'6" / 1.68m)
+    sensitivity: 1.0,
+    walkSpeed: 1.0,
+    headBobEnabled: true,
+
+    // Physical walk state (feet position + velocity + head-bob phase)
+    feetPos: new THREE.Vector3(8.0, CFG.PLINTH_Y, -2.0),
+    vel: new THREE.Vector3(0, 0, 0),
     pos: new THREE.Vector3(8.0, CFG.PLINTH_Y + CFG.EYE_HEIGHT, -2.0),
     yaw: Math.PI * 0.65,
-    pitch: -0.05,
+    pitch: -0.04,
+    targetYaw: Math.PI * 0.65,
+    targetPitch: -0.04,
+    bobPhase: 0,
+    bobAmp: 0,
     joyX: 0,
     joyY: 0,
 
+    // Orbit camera state
     orbitAngle: 0.82,
     orbitPitch: 0.48,
     orbitDist: 82,
@@ -48,6 +67,12 @@ window.AppEngine = (function () {
   function addBox(parent, w, h, d, mat, x, y, z) {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     mesh.position.set(x, y, z);
+    // Enable architectural shadows on structural & furniture geometry (skip glowing LEDs/water)
+    const isLightOrGlass = mat === MAT.ledWarm || mat === MAT.ledCool || mat === MAT.ledPool || mat === MAT.water;
+    if (!isLightOrGlass) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
     parent.add(mesh);
     return mesh;
   }
@@ -113,26 +138,70 @@ window.AppEngine = (function () {
     return group;
   }
 
-  // Open Land & Clean Architectural Compound Perimeter (Zero Forest)
+  // Procedural Sky/Ground PMREM Environment for Realistic PBR Reflections
+  function buildEnvironmentMap(skyHex, groundHex) {
+    if (!state.pmremGen) return;
+    if (state.envRT) state.envRT.dispose();
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color(skyHex);
+    const hemi = new THREE.HemisphereLight(skyHex, groundHex, 1.4);
+    envScene.add(hemi);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(80, 80),
+      new THREE.MeshBasicMaterial({ color: groundHex })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -4;
+    envScene.add(floor);
+    state.envRT = state.pmremGen.fromScene(envScene, 0.04);
+    state.scene.environment = state.envRT.texture;
+  }
+
+  // Adaptive Quality Scaling for Desktop & Android Mobile Hardware
+  function applyQuality(tier) {
+    state.quality = tier;
+    const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    const resolved = tier === "auto" ? (isMobile ? "medium" : "high") : tier;
+
+    if (resolved === "high") {
+      state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+      state.renderer.shadowMap.enabled = true;
+      state.sunLight.castShadow = true;
+      state.sunLight.shadow.mapSize.set(2048, 2048);
+    } else if (resolved === "medium") {
+      state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+      state.renderer.shadowMap.enabled = true;
+      state.sunLight.castShadow = true;
+      state.sunLight.shadow.mapSize.set(1024, 1024);
+    } else {
+      state.renderer.setPixelRatio(1.0);
+      state.renderer.shadowMap.enabled = false;
+      state.sunLight.castShadow = false;
+    }
+    if (state.sunLight.shadow.map) {
+      state.sunLight.shadow.map.dispose();
+      state.sunLight.shadow.map = null;
+    }
+    state.renderer.shadowMap.needsUpdate = true;
+  }
+
+  // ==================== 100% PRESERVED VILLA GEOMETRY ====================
   function buildOpenLand() {
     const env = new THREE.Group();
     state.scene.add(env);
 
-    // Wide Open Natural Land
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(460, 460), MAT.land);
     ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
     env.add(ground);
 
-    // Stone Courtyard Apron & East Entry Driveway
     addBox(env, 92, 0.14, 96, MAT.driveway, 4, 0.07, 14);
     addBox(env, 85, 0.12, 18, MAT.driveway, 88, 0.06, 0);
 
-    // Low Modern Compound Boundary Wall with Warm Wood-Slat Accents (X: -46..+52, Z: -34..+62)
     const cH = 5.2;
-    addBox(env, 98, cH, 0.65, MAT.wallWarm, 3, cH / 2, -34);   // North
-    addBox(env, 98, cH, 0.65, MAT.wallWarm, 3, cH / 2, 62);    // South
-    addBox(env, 0.65, cH, 96, MAT.wallWarm, -46, cH / 2, 14);  // West
-    // East compound wall with wide 20-unit driveway entrance (Z: -10 to +10)
+    addBox(env, 98, cH, 0.65, MAT.wallWarm, 3, cH / 2, -34);
+    addBox(env, 98, cH, 0.65, MAT.wallWarm, 3, cH / 2, 62);
+    addBox(env, 0.65, cH, 96, MAT.wallWarm, -46, cH / 2, 14);
     addBox(env, 0.65, cH, 24, MAT.wallWarm, 52, cH / 2, -22);
     addBox(env, 0.65, cH, 52, MAT.wallWarm, 52, cH / 2, 36);
     [-10, 10].forEach((z) => {
@@ -141,7 +210,6 @@ window.AppEngine = (function () {
     });
   }
 
-  // Identical Two-Story Luxury Villa Shell + Central West-Bay Floating Staircase
   function buildVillaStructure() {
     state.houseGroup = new THREE.Group();
     state.groundGroup = new THREE.Group();
@@ -156,52 +224,37 @@ window.AppEngine = (function () {
     const f1Y = CFG.F1_Y;
     const rY = CFG.ROOF_Y;
 
-    // 1. Grand Raised Plinth & Ground Marble Floor (64 E-W x 44 N-S)
     addBox(state.groundGroup, 64, gY, 44, MAT.plinth, 0, gY / 2, 0);
     addBox(state.groundGroup, 63.4, 0.14, 43.4, MAT.marble, 0, gY + 0.07, 0);
 
-    // Wide Entrance Steps on East Front + South Poolside Courtyard Steps
     for (let i = 0; i < 3; i++) {
       addBox(state.groundGroup, 1.8, 0.45, 14, MAT.marble, 32.8 + i * 1.4, gY - 0.25 - i * 0.48, 0);
       addBox(state.groundGroup, 12, 0.45, 1.8, MAT.travertine, 8, gY - 0.25 - i * 0.48, 22.8 + i * 1.4);
     }
 
-    // Ground Exterior Painted Walls (with East Main Entrance & South Poolside Courtyard Opening)
     const hG = f1Y - gY;
     const midG = gY + hG / 2;
-    addBox(state.groundGroup, 64, hG, 0.6, MAT.wall, 0, midG, -22);   // North
-    addBox(state.groundGroup, 0.6, hG, 44, MAT.wall, -32, midG, 0);   // West
-    // South wall with 12-wide Poolside Courtyard Opening (X: +2 to +14)
+    addBox(state.groundGroup, 64, hG, 0.6, MAT.wall, 0, midG, -22);
+    addBox(state.groundGroup, 0.6, hG, 44, MAT.wall, -32, midG, 0);
     addBox(state.groundGroup, 34, hG, 0.6, MAT.wall, -15, midG, 22);
     addBox(state.groundGroup, 18, hG, 0.6, MAT.wall, 23, midG, 22);
     addBox(state.groundGroup, 12, 3.0, 0.6, MAT.wall, 8, gY + hG - 1.5, 22);
-    // East Front Wall with Grand Open Entryway (Z: -6 to +6)
     addBox(state.groundGroup, 0.6, hG, 16, MAT.wall, 32, midG, -14);
     addBox(state.groundGroup, 0.6, hG, 16, MAT.wall, 32, midG, 14);
     addBox(state.groundGroup, 0.6, 3.0, 12, MAT.wall, 32, gY + hG - 1.5, 0);
 
-    // 2. First Floor Slab — IDENTICAL PLAN with Staircase Cutout ONLY in the West-Center Bay!
-    // Stairwell opening sits at X: -28 to -13.5, Z: 0 to +4.8 (where the 2 bathrooms used to be)
     const slabH = 0.6;
-    // East Grand Hall Half (X -13.5 to +32, full Z -22 to +22) — 100% continuous open floor!
     addBox(state.firstFloorGroup, 45.5, slabH, 44, MAT.marble, 9.25, f1Y - slabH / 2, 0);
-    // North-West Suite 1 + North Corridor (X -32 to -13.5, Z -22 to 0)
     addBox(state.firstFloorGroup, 18.5, slabH, 22, MAT.marble, -22.75, f1Y - slabH / 2, -11);
-    // South-West Suite 2 (X -32 to -13.5, Z +4.8 to +22)
     addBox(state.firstFloorGroup, 18.5, slabH, 17.2, MAT.marble, -22.75, f1Y - slabH / 2, 13.4);
-    // West Balcony Strip behind stair well (X -32 to -28, Z 0 to +4.8)
     addBox(state.firstFloorGroup, 4.0, slabH, 4.8, MAT.marble, -30, f1Y - slabH / 2, 2.4);
 
-    // Deep East Villa Terrace (44 N-S x 7 E-W, X: +32 to +39)
     addBox(state.firstFloorGroup, 7.2, 0.5, 44, MAT.teak, 35.6, f1Y - 0.25, 0);
     addBox(state.firstFloorGroup, 0.14, 3.5, 44, MAT.glass, 39.1, f1Y + 1.75, 0);
     addBox(state.firstFloorGroup, 0.2, 0.16, 44, MAT.metalBlack, 39.1, f1Y + 3.55, 0);
     addBox(state.firstFloorGroup, 7.2, 3.5, 0.14, MAT.glass, 35.6, f1Y + 1.75, -21.95);
     addBox(state.firstFloorGroup, 7.2, 3.5, 0.14, MAT.glass, 35.6, f1Y + 1.75, 21.95);
 
-    // 3. GRAND OPEN-RISER FLOATING STAIRCASE IN WEST-CENTER BAY (Replaces Old Bathrooms!)
-    // Walk West along Ground corridor (Z = -2.2) to X = -27.5, step onto stairs at Z = +2.4,
-    // and climb EAST from X = -27.2 up to X = -13.5 directly onto the Open 1st Floor Grand Landing!
     const steps = 20;
     const startX = -27.2, endX = -13.6;
     for (let i = 0; i < steps; i++) {
@@ -217,28 +270,25 @@ window.AppEngine = (function () {
       const str = new THREE.Mesh(new THREE.BoxGeometry(len, 0.38, 0.2), MAT.metalBlack);
       str.position.set((startX + endX) / 2, (gY + f1Y) / 2 - 0.45, sz);
       str.rotation.z = ang;
+      str.castShadow = true;
+      str.receiveShadow = true;
       state.groundGroup.add(str);
     });
-    // Frameless Glass Guardrails on 1st Floor ONLY along North (Z=0) and West (X=-28) of stairwell
-    // East top arrival (X=-13.5) is 100% OPEN straight into 1st Floor Hall & Both Suites!
     addBox(state.firstFloorGroup, 14.5, 3.4, 0.12, MAT.glass, -20.75, f1Y + 1.7, 0);
     addBox(state.firstFloorGroup, 14.5, 0.16, 0.18, MAT.metalBlack, -20.75, f1Y + 3.45, 0);
     addBox(state.firstFloorGroup, 0.12, 3.4, 4.8, MAT.glass, -28, f1Y + 1.7, 2.4);
     addBox(state.firstFloorGroup, 0.18, 0.16, 4.8, MAT.metalBlack, -28, f1Y + 3.45, 2.4);
 
-    // Tall Double-Height Staircase Feature Window on West Wall (Z: -3.5 to +3.5)
     addBox(state.groundGroup, 0.7, 20.0, 7.0, MAT.glass, -32, gY + 11.5, 0);
     addBox(state.groundGroup, 0.78, 0.25, 7.2, MAT.metalBlack, -32, gY + 21.5, 0);
     addBox(state.groundGroup, 0.78, 0.25, 7.2, MAT.metalBlack, -32, gY + 1.5, 0);
 
-    // 4. First Floor Exterior Painted Walls
     const hF1 = rY - f1Y;
     const midF1 = f1Y + hF1 / 2;
     addBox(state.firstFloorGroup, 64, hF1, 0.6, MAT.wall, 0, midF1, -22);
     addBox(state.firstFloorGroup, 64, hF1, 0.6, MAT.wall, 0, midF1, 22);
     addBox(state.firstFloorGroup, 0.6, hF1, 18.5, MAT.wall, -32, midF1, -12.75);
     addBox(state.firstFloorGroup, 0.6, hF1, 18.5, MAT.wall, -32, midF1, 12.75);
-    // East Terrace Wall with Wide Glass Sliding Doors
     addBox(state.firstFloorGroup, 0.5, hF1, 13, MAT.wall, 32, midF1, -15.5);
     addBox(state.firstFloorGroup, 0.5, hF1, 13, MAT.wall, 32, midF1, 15.5);
     addBox(state.firstFloorGroup, 0.5, 2.8, 18, MAT.wall, 32, f1Y + hF1 - 1.4, 0);
@@ -260,7 +310,6 @@ window.AppEngine = (function () {
     addBox(curtR, 0.18, 11.0, 9.0, MAT.fabricCream, 0, 0, 0);
     createSlidingPart(state.firstFloorGroup, "f1_balcony_curtains", "Terrace Curtains", curtR, new THREE.Vector3(0, 0, 6.5));
 
-    // 5. Villa Roof Slab & Architectural Parapet
     addBox(state.roofGroup, 68, 0.8, 47, MAT.ceiling, 1, rY + 0.4, 0);
     addBox(state.roofGroup, 68, 2.4, 0.5, MAT.wallWarm, 1, rY + 1.6, -23.25);
     addBox(state.roofGroup, 68, 2.4, 0.5, MAT.wallWarm, 1, rY + 1.6, 23.25);
@@ -276,18 +325,20 @@ window.AppEngine = (function () {
 
     if (isNight) {
       state.scene.background = new THREE.Color(0x0c1320);
-      state.scene.fog = new THREE.FogExp2(0x0c1320, 0.0045);
+      state.scene.fog = new THREE.FogExp2(0x0c1320, 0.0042);
       state.sunLight.intensity = 0.18;
-      state.hemiLight.intensity = 0.38;
+      state.hemiLight.intensity = 0.36;
+      buildEnvironmentMap(0x162238, 0x0b1018);
     } else {
-      state.sunLight.position.set(Math.cos(angle) * 95, Math.max(14, Math.sin(angle) * 82), 34);
+      state.sunLight.position.set(Math.cos(angle) * 95, Math.max(18, Math.sin(angle) * 84), 34);
       const isWarm = hour < 8.5 || hour > 16.5;
       const skyHex = isWarm ? 0xdba57a : 0xa5d0ee;
       state.scene.background = new THREE.Color(skyHex);
-      state.scene.fog = new THREE.FogExp2(skyHex, 0.0026);
+      state.scene.fog = new THREE.FogExp2(skyHex, 0.0024);
       state.sunLight.color.setHex(isWarm ? 0xffb36b : 0xfff8eb);
-      state.sunLight.intensity = isWarm ? 1.02 : 1.32;
+      state.sunLight.intensity = isWarm ? 1.05 : 1.35;
       state.hemiLight.intensity = isWarm ? 0.72 : 0.90;
+      buildEnvironmentMap(skyHex, 0x5c754d);
     }
     updateInteriorLights();
   }
@@ -298,9 +349,14 @@ window.AppEngine = (function () {
     state.firstFloorLight.intensity = 0.96 * mult;
   }
 
+  function setExposure(val) {
+    state.exposure = val;
+    if (state.renderer) state.renderer.toneMappingExposure = val;
+  }
+
   function detectCurrentRoom() {
-    const x = state.pos.x, z = state.pos.z;
-    const floor = state.pos.y >= CFG.F1_Y - 1.2 ? 1 : 0;
+    const x = state.feetPos.x, z = state.feetPos.z;
+    const floor = state.feetPos.y >= CFG.F1_Y - 1.5 ? 1 : 0;
     const rooms = Object.values(CFG.ROOMS).filter((r) => r.floor === floor && r.id !== "exterior");
     for (const r of rooms.filter((r) => !r.isHub)) {
       const b = r.bounds;
@@ -316,26 +372,16 @@ window.AppEngine = (function () {
     const target = customPos || (room && room.spawn);
     if (!target) return;
     state.mode = "walk";
-    state.pos.set(target.x, target.y + CFG.EYE_HEIGHT, target.z);
-    if (typeof target.yaw === "number") state.yaw = target.yaw;
-    state.pitch = -0.05;
+    state.feetPos.set(target.x, target.y, target.z);
+    state.vel.set(0, 0, 0);
+    state.pos.set(target.x, target.y + state.eyeHeight, target.z);
+    if (typeof target.yaw === "number") {
+      state.yaw = target.yaw;
+      state.targetYaw = target.yaw;
+    }
+    state.pitch = -0.04;
+    state.targetPitch = -0.04;
     if (window.AppUI) window.AppUI.onRoomChanged(detectCurrentRoom());
-  }
-
-  // Automatic Walk Elevation on Central West-Bay Floating Staircase
-  function updateWalkElevation() {
-    const x = state.pos.x, z = state.pos.z;
-    if (x >= -27.6 && x <= -13.2 && z >= 0.0 && z <= 4.8) {
-      const frac = Math.max(0, Math.min(1, (x - (-27.2)) / (-13.6 - (-27.2))));
-      const stairY = CFG.PLINTH_Y + (CFG.F1_Y - CFG.PLINTH_Y) * frac + CFG.EYE_HEIGHT;
-      state.pos.y += (stairY - state.pos.y) * 0.22;
-      return;
-    }
-    const inVilla = x >= -32 && x <= 39.2 && z >= -22 && z <= 22;
-    if (!inVilla && state.pos.y < CFG.F1_Y) {
-      const deckY = (x >= -33 && x <= 35 && z >= 26 && z <= 55) ? 0.45 : 0.0;
-      state.pos.y += (deckY + CFG.EYE_HEIGHT - state.pos.y) * 0.16;
-    }
   }
 
   function init() {
@@ -349,24 +395,46 @@ window.AppEngine = (function () {
     api.MAT = MAT;
 
     state.scene = new THREE.Scene();
-    state.camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 420);
+    state.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.18, 420);
 
     state.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    state.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     state.renderer.setSize(window.innerWidth, window.innerHeight);
     state.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    state.renderer.toneMappingExposure = 1.1;
+    state.renderer.toneMappingExposure = state.exposure;
+    state.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(state.renderer.domElement);
 
-    // Strict 4-Light Mobile-Safe Lighting Rig
+    state.pmremGen = new THREE.PMREMGenerator(state.renderer);
+    state.pmremGen.compileEquirectangularShader();
+
+    // Handle Android mobile WebGL context loss/restore cleanly
+    state.renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+    });
+    state.renderer.domElement.addEventListener("webglcontextrestored", () => {
+      updateSun(state.sunTime);
+    });
+
+    // Strict 4-Light Mobile-Safe Lighting Rig (Only 1 Shadow Caster: Sun DirectionalLight)
     state.hemiLight = new THREE.HemisphereLight(0xe6f3ff, 0x627354, 0.88);
     state.scene.add(state.hemiLight);
-    state.sunLight = new THREE.DirectionalLight(0xfff6e5, 1.28);
+
+    state.sunLight = new THREE.DirectionalLight(0xfff6e5, 1.32);
     state.sunLight.position.set(60, 78, 34);
+    state.sunLight.shadow.camera.left = -65;
+    state.sunLight.shadow.camera.right = 65;
+    state.sunLight.shadow.camera.top = 65;
+    state.sunLight.shadow.camera.bottom = -65;
+    state.sunLight.shadow.camera.near = 10;
+    state.sunLight.shadow.camera.far = 220;
+    state.sunLight.shadow.bias = -0.0006;
+    state.sunLight.shadow.normalBias = 0.04;
     state.scene.add(state.sunLight);
+
     state.groundLight = new THREE.PointLight(0xfff1dc, 0.92, 95);
     state.groundLight.position.set(-4, CFG.PLINTH_Y + 10.5, 4);
     state.scene.add(state.groundLight);
+
     state.firstFloorLight = new THREE.PointLight(0xfff3e2, 0.96, 95);
     state.firstFloorLight.position.set(-2, CFG.F1_Y + 10.5, 0);
     state.scene.add(state.firstFloorLight);
@@ -374,11 +442,14 @@ window.AppEngine = (function () {
     buildOpenLand();
     buildVillaStructure();
 
-    // Build Preserved Interior Suites + Outdoor Pool & Bath Pavilion
     if (window.BuildGroundFloor) window.BuildGroundFloor(state.groundGroup, MAT, api);
     if (window.BuildFirstFloor) window.BuildFirstFloor(state.firstFloorGroup, MAT, api);
     if (window.BuildOutdoorPoolAndBaths) window.BuildOutdoorPoolAndBaths(state.outdoorGroup, MAT, api);
 
+    // Build physically accurate Capsule Colliders from untouched Villa geometry
+    window.VillaCollision.buildFromScene(state.scene, state.interactives);
+
+    applyQuality("auto");
     updateSun(state.sunTime);
 
     window.addEventListener("resize", () => {
@@ -387,34 +458,43 @@ window.AppEngine = (function () {
       state.renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
+    // Smooth Touch-Drag + Desktop Mouse Look & Direct 3D Tap Interaction
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    let downX = 0, downY = 0, dragging = false;
+    let downX = 0, downY = 0, startX = 0, startY = 0, dragging = false;
     const dom = state.renderer.domElement;
 
-    dom.addEventListener("pointerdown", (e) => { downX = e.clientX; downY = e.clientY; dragging = true; });
+    dom.addEventListener("pointerdown", (e) => {
+      downX = startX = e.clientX;
+      downY = startY = e.clientY;
+      dragging = true;
+    });
     dom.addEventListener("pointermove", (e) => {
       if (!dragging) return;
       const dx = e.clientX - downX, dy = e.clientY - downY;
       downX = e.clientX; downY = e.clientY;
+      const s = state.sensitivity;
       if (state.mode === "walk") {
-        state.yaw -= dx * 0.0045;
-        state.pitch = Math.max(-1.15, Math.min(1.15, state.pitch - dy * 0.004));
+        state.targetYaw -= dx * 0.0042 * s;
+        state.targetPitch = Math.max(-1.35, Math.min(1.35, state.targetPitch - dy * 0.0038 * s));
       } else {
-        state.orbitAngle -= dx * 0.006;
-        state.orbitPitch = Math.max(0.18, Math.min(1.42, state.orbitPitch + dy * 0.005));
+        state.orbitAngle -= dx * 0.006 * s;
+        state.orbitPitch = Math.max(0.18, Math.min(1.42, state.orbitPitch + dy * 0.005 * s));
       }
     });
-    dom.addEventListener("pointerup", () => { dragging = false; });
-    dom.addEventListener("click", (e) => {
-      const rect = dom.getBoundingClientRect();
-      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-      raycaster.setFromCamera(pointer, state.camera);
-      const hits = raycaster.intersectObjects(state.raycastTargets, false);
-      if (hits.length > 0 && hits[0].distance < 36) {
-        const key = hits[0].object.userData.interactiveKey;
-        if (key) toggleInteractive(key);
+    dom.addEventListener("pointerup", (e) => {
+      dragging = false;
+      // Only trigger 3D object tap if finger/mouse didn't drag
+      if (Math.hypot(e.clientX - startX, e.clientY - startY) < 8) {
+        const rect = dom.getBoundingClientRect();
+        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, state.camera);
+        const hits = raycaster.intersectObjects(state.raycastTargets, false);
+        if (hits.length > 0 && hits[0].distance < 34) {
+          const key = hits[0].object.userData.interactiveKey;
+          if (key) toggleInteractive(key);
+        }
       }
     });
     dom.addEventListener("wheel", (e) => {
@@ -433,24 +513,65 @@ window.AppEngine = (function () {
       const dt = Math.min(0.05, (now - lastTime) / 1000);
       lastTime = now;
 
-      // Subtle living swimming pool water ripple drift
       if (MAT.poolWaterMap) {
         MAT.poolWaterMap.offset.x = (MAT.poolWaterMap.offset.x + dt * 0.035) % 1;
         MAT.poolWaterMap.offset.y = (MAT.poolWaterMap.offset.y + dt * 0.022) % 1;
       }
 
       if (state.mode === "walk") {
+        // Smooth natural head rotation damping
+        const rotLerp = Math.min(1, dt * 16);
+        state.yaw += (state.targetYaw - state.yaw) * rotLerp;
+        state.pitch += (state.targetPitch - state.pitch) * rotLerp;
+
+        // Desired movement input (Mobile Joystick + Desktop WASD/Arrows)
         let fwd = -state.joyY + (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
         let strafe = state.joyX + (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-        if (Math.abs(fwd) > 0.01 || Math.abs(strafe) > 0.01) {
-          const speed = 13.5 * dt;
-          const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
-          state.pos.x += (-sinY * fwd + cosY * strafe) * speed;
-          state.pos.z += (-cosY * fwd - sinY * strafe) * speed;
-          state.pos.x = Math.max(-115, Math.min(115, state.pos.x));
-          state.pos.z = Math.max(-115, Math.min(115, state.pos.z));
-          updateWalkElevation();
-        }
+        const inputLen = Math.hypot(fwd, strafe);
+        if (inputLen > 1) { fwd /= inputLen; strafe /= inputLen; }
+
+        const sprintMult = (keys.ShiftLeft || keys.ShiftRight) ? 1.45 : 1.0;
+        const maxSpeed = 10.5 * state.walkSpeed * sprintMult; // ~3.2 m/s natural human walking pace
+        const sinY = Math.sin(state.yaw), cosY = Math.cos(state.yaw);
+        const targetVx = (-sinY * fwd + cosY * strafe) * maxSpeed;
+        const targetVz = (-cosY * fwd - sinY * strafe) * maxSpeed;
+
+        // Realistic human acceleration & deceleration inertia
+        const accel = inputLen > 0.02 ? 10.0 : 12.0;
+        const velLerp = Math.min(1, dt * accel);
+        state.vel.x += (targetVx - state.vel.x) * velLerp;
+        state.vel.z += (targetVz - state.vel.z) * velLerp;
+
+        // Integrate horizontal movement & resolve Capsule Collision
+        const nextX = state.feetPos.x + state.vel.x * dt;
+        const nextZ = state.feetPos.z + state.vel.z * dt;
+        const resolved = window.VillaCollision.resolveHorizontal(
+          nextX, nextZ, state.feetPos.y, state.eyeHeight, state.interactives
+        );
+        state.feetPos.x = resolved.x;
+        state.feetPos.z = resolved.z;
+
+        // Smooth floor & staircase elevation solver
+        const targetFeetY = window.VillaCollision.getFloorHeight(state.feetPos.x, state.feetPos.z, state.feetPos.y);
+        state.feetPos.y += (targetFeetY - state.feetPos.y) * Math.min(1, dt * 14);
+
+        // Subtle, natural human walking head-bob (decays to 0 when standing still)
+        const horizSpeed = Math.hypot(state.vel.x, state.vel.z);
+        const targetBobAmp = (state.headBobEnabled && horizSpeed > 0.4)
+          ? Math.min(1, horizSpeed / 10.5) * 0.14
+          : 0;
+        state.bobAmp += (targetBobAmp - state.bobAmp) * Math.min(1, dt * 10);
+        if (horizSpeed > 0.3) state.bobPhase += dt * (7.2 + horizSpeed * 0.25);
+
+        const bobY = Math.sin(state.bobPhase) * state.bobAmp;
+        const bobX = Math.cos(state.bobPhase * 0.5) * state.bobAmp * 0.35;
+
+        state.pos.set(
+          state.feetPos.x + cosY * bobX,
+          state.feetPos.y + state.eyeHeight + bobY,
+          state.feetPos.z - sinY * bobX
+        );
+
         state.camera.position.copy(state.pos);
         state.camera.rotation.order = "YXZ";
         state.camera.rotation.y = state.yaw;
@@ -488,7 +609,8 @@ window.AppEngine = (function () {
 
   const api = {
     state, MAT, addBox, registerInteractive, toggleInteractive,
-    createHingedLeaf, createSlidingPart, updateSun, updateInteriorLights, goToRoom, init
+    createHingedLeaf, createSlidingPart, updateSun, updateInteriorLights,
+    setExposure, applyQuality, goToRoom, init
   };
   return api;
 })();
