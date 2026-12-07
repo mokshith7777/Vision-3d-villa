@@ -1,150 +1,25 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#0d1117" />
-  <title>Vision 3D Villa — Photorealistic First-Person Walkthrough</title>
-  <link rel="stylesheet" href="css/style.css" />
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101612"><meta name="description" content="Explore a contemporary luxury villa in an interactive 3D architectural experience.">
+<title>VISION — Villa Experience</title><link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="canvas-container"></div>
-
-  <div id="loading-screen">
-    <div class="loader-card">
-      <div class="loader-ring"></div>
-      <h2>Vision 3D Villa</h2>
-      <p id="loading-status">Calibrating eye-level camera, PBR lighting & capsule physics…</p>
-    </div>
-  </div>
-
-  <div id="reticle" aria-hidden="true"></div>
-  <div id="toast" class="hidden"></div>
-
-  <!-- TOP BAR -->
-  <header id="top-bar">
-    <div class="top-left">
-      <button id="btn-map" class="pill-btn" title="Toggle Villa & Compound Plan">🗺 Plan</button>
-      <div id="room-badge">
-        <span id="badge-floor">Ground Floor</span>
-        <span class="dot">•</span>
-        <span id="badge-room">Grand Hall (Hub)</span>
-      </div>
-    </div>
-    <div class="top-right">
-      <button id="btn-mode" class="pill-btn active" title="Toggle Walk / Orbit Mode">🚶 Walk</button>
-      <button id="btn-fullscreen" class="pill-btn icon-only" title="Fullscreen">⛶</button>
-      <button id="btn-settings" class="pill-btn" title="Camera, Lighting & Quality">⚙ Settings</button>
-    </div>
-  </header>
-
-  <!-- 2D INTERACTIVE VILLA & COMPOUND PLAN -->
-  <aside id="map-panel" class="hidden">
-    <div class="panel-header">
-      <span id="map-title">GROUND & COMPOUND PLAN</span>
-      <div class="map-floor-tabs">
-        <button class="mini-tab active" data-mapfloor="0">Ground + Pool</button>
-        <button class="mini-tab" data-mapfloor="1">1st Fl</button>
-      </div>
-    </div>
-    <canvas id="minimap-canvas" width="256" height="200"></canvas>
-    <p class="map-hint">Tap any room, pool, or outdoor bath to walk there</p>
-  </aside>
-
-  <!-- CAMERA, LIGHTING & QUALITY DRAWER -->
-  <aside id="settings-drawer" class="hidden">
-    <div class="panel-header">
-      <span>Camera, Lighting & Quality</span>
-      <button id="btn-close-settings" class="close-x">✕</button>
-    </div>
-
-    <div class="setting-group">
-      <label for="sun-slider">Sun & Daylight <span id="sun-label">10:30 AM</span></label>
-      <input type="range" id="sun-slider" min="6" max="22" step="0.25" value="10.5" />
-      <div class="preset-row">
-        <button class="tiny-btn" data-time="6.5">Sunrise</button>
-        <button class="tiny-btn" data-time="11">Noon</button>
-        <button class="tiny-btn" data-time="17.75">Sunset</button>
-        <button class="tiny-btn" data-time="21">Night</button>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <label for="exposure-slider">Exposure <span id="exposure-label">1.10</span></label>
-      <input type="range" id="exposure-slider" min="0.7" max="1.5" step="0.05" value="1.10" />
-    </div>
-
-    <div class="setting-group">
-      <label for="eye-slider">Eye Height <span id="eye-label">5'6" (1.68m)</span></label>
-      <input type="range" id="eye-slider" min="4.8" max="6.2" step="0.1" value="5.5" />
-    </div>
-
-    <div class="setting-group">
-      <label for="sens-slider">Look Sensitivity <span id="sens-label">1.0x</span></label>
-      <input type="range" id="sens-slider" min="0.4" max="2.2" step="0.1" value="1.0" />
-    </div>
-
-    <div class="setting-group">
-      <label for="speed-slider">Walk Speed <span id="speed-label">1.0x</span></label>
-      <input type="range" id="speed-slider" min="0.5" max="1.8" step="0.1" value="1.0" />
-    </div>
-
-    <div class="setting-group">
-      <label for="quality-select">Graphics Quality</label>
-      <select id="quality-select" class="select-input">
-        <option value="auto" selected>Auto (Recommended)</option>
-        <option value="high">High (2K Shadows + PBR)</option>
-        <option value="medium">Medium (1K Shadows)</option>
-        <option value="low">Low (Mobile Battery Saver)</option>
-      </select>
-    </div>
-
-    <div class="setting-group toggle-list">
-      <label class="toggle-row">
-        <span>Natural Head-Bob</span>
-        <input type="checkbox" id="chk-headbob" checked />
-      </label>
-      <label class="toggle-row">
-        <span>Interior & Pool Lights</span>
-        <input type="checkbox" id="chk-lights" checked />
-      </label>
-      <label class="toggle-row">
-        <span>Roof Cutaway</span>
-        <input type="checkbox" id="chk-roof" />
-      </label>
-      <label class="toggle-row">
-        <span>Hide 1st Floor</span>
-        <input type="checkbox" id="chk-hide-f1" />
-      </label>
-    </div>
-  </aside>
-
-  <!-- VIRTUAL ANALOG JOYSTICK -->
-  <div id="joystick-zone" aria-label="Movement Joystick">
-    <div id="joystick-base">
-      <div id="joystick-knob"></div>
-    </div>
-  </div>
-
-  <!-- CONTEXT-AWARE ROOM NAVIGATION & FEATURE BAR -->
-  <nav id="context-bar" aria-label="Room Controls and Navigation">
-    <div id="context-header">
-      <span id="context-title">Grand Hall — Navigation Hub</span>
-      <span id="context-hint">WASD / Joystick to walk • Drag or Click to look • Tap objects to interact</span>
-    </div>
-    <div id="context-actions"></div>
-  </nav>
-
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
-          onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js'"></script>
-  <script src="js/config.js"></script>
-  <script src="js/textures.js"></script>
-  <script src="js/collision.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/rooms/bathrooms.js"></script>
-  <script src="js/rooms/outdoorPoolBath.js"></script>
-  <script src="js/rooms/groundFloor.js"></script>
-  <script src="js/rooms/firstFloor.js"></script>
-  <script src="js/ui.js"></script>
-</body>
-</html>
+<div id="stage"></div>
+<div id="loading"><div class="loader-mark">V</div><strong>VISION VILLA</strong><span>Preparing the architectural experience</span><div class="load-track"><i></i></div></div>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">V</span><span>VISION<small>PRIVATE RESIDENCE</small></span></a><div class="location"><span class="live-dot"></span><span id="location-label">PROPERTY OVERVIEW</span></div><div class="top-actions"><button id="map-toggle" class="glass-btn">⌗ <span>PLAN</span></button><button id="settings-toggle" class="glass-btn">☼ <span>ENVIRONMENT</span></button><button id="fullscreen" class="glass-btn icon-btn" aria-label="Fullscreen">⛶</button></div></header>
+<main>
+<section class="intro-card"><div class="eyebrow">ARCHITECTURAL DIGITAL TWIN · CONCEPT STUDY</div><h1>A place to<br><em>belong.</em></h1><p>Explore the residence. Move through its spaces. Understand every detail.</p><div class="intro-meta"><span>G+1 + TERRACE</span><span>CONTEMPORARY VILLA</span><span>INTERACTIVE 3D</span></div><button id="enter-world" class="primary-btn">EXPLORE PROPERTY <b>↗</b></button></section>
+<div class="scene-tools"><button class="tool active" data-camera="orbit">◉ <span>ORBIT</span></button><button class="tool" data-camera="walk">⌖ <span>WALK</span></button><button class="tool" id="home-camera">⌂ <span>RESET VIEW</span></button></div>
+<div class="floor-dock"><span class="dock-label">SELECT LEVEL</span><button class="floor active" data-floor="0">01 <small>GROUND</small></button><button class="floor" data-floor="1">02 <small>FIRST</small></button><button class="floor" data-floor="2">03 <small>TERRACE</small></button><button class="floor" data-floor="all">◎ <small>ALL</small></button></div>
+<div class="bottom-info"><div><span class="eyebrow">CURRENT VIEW</span><strong id="view-title">The Residence</strong><small id="view-subtitle">Exterior · Garden approach</small></div><div class="bottom-controls"><span>DRAG TO ROTATE</span><span>SCROLL TO ZOOM</span><span>WASD TO MOVE</span></div></div>
+<aside id="plan-panel" class="side-panel"><div class="panel-head"><div><span class="eyebrow">ARCHITECTURAL NAVIGATION</span><h2>Floor plan</h2></div><button class="close-btn" data-close="plan-panel">×</button></div><div class="plan-tabs"><button class="selected" data-plan="0">GROUND</button><button data-plan="1">FIRST</button><button data-plan="2">TERRACE</button></div><div id="plan-content" class="plan-content"></div><p class="panel-note">Select a room to focus the 3D camera. Dimensions shown are conceptual and require architectural verification.</p></aside>
+<aside id="settings-panel" class="side-panel"><div class="panel-head"><div><span class="eyebrow">SCENE CONFIGURATION</span><h2>Environment</h2></div><button class="close-btn" data-close="settings-panel">×</button></div><label class="control-label">TIME OF DAY <output id="time-output">16:30</output></label><input id="time-slider" type="range" min="6" max="21" step=".5" value="16.5"><div class="preset-row"><button data-time="7">SUNRISE</button><button data-time="12">NOON</button><button data-time="17">GOLDEN HOUR</button><button data-time="20">NIGHT</button></div><label class="control-label">DISPLAY QUALITY</label><select id="quality"><option value="auto">Auto</option><option value="high">High</option><option value="balanced">Balanced</option><option value="low">Performance</option></select><label class="switch-row"><span>Show room labels</span><input id="labels-toggle" type="checkbox" checked></label><label class="switch-row"><span>Architectural cutaway</span><input id="cutaway-toggle" type="checkbox"></label></aside>
+<div id="room-card" class="room-card hidden"><button id="room-close" class="close-btn">×</button><span class="eyebrow">SPACE DETAIL</span><h3 id="room-name">Living room</h3><p id="room-description">Open-plan living space connected to the garden.</p><div class="room-stats"><span><b id="room-size">—</b><small>CONCEPT AREA</small></span><span><b id="room-level">GROUND</b><small>LEVEL</small></span></div></div>
+<div id="toast" role="status"></div>
+</main>
+<div class="mobile-hint">Drag to explore · Pinch to zoom</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
+<script src="js/app.js"></script>
+</body></html>

@@ -1,11 +1,20 @@
-# Vision 3D Villa v3 — Photorealistic First-Person Architectural Walkthrough
+# VISION — Interactive Villa Experience
 
-## What's Upgraded (100% Preserved Villa Geometry)
-- **Zero Geometry Changes:** Every room file (`groundFloor.js`, `firstFloor.js`, `bathrooms.js`, `outdoorPoolBath.js`) and all villa/stair/terrace/pool dimensions remain 100% identical.
-- **Human Eye-Level First-Person Camera:** Calibrated to **5'6" (1.68 m)** above the walking surface with zero visible avatar/body/hands. Includes subtle walking head-bob, smooth acceleration/deceleration, damped look rotation, and stable standing vision.
-- **Physically Accurate Capsule Collision (`js/collision.js`):** Prevents passing through walls, pillars, furniture, railings, closed doors, or compound boundaries, while dynamically allowing passage through opened doors and smoothly traversing the central floating staircase and entrance/poolside steps.
-- **Photorealistic PBR Pipeline:** Added `PMREMGenerator` environment reflections, `PCFSoftShadowMap` directional sunlight shadows, exposure control, Android mobile WebGL context-loss recovery, and `Auto / High / Medium / Low` quality scaling.
-- **User Controls:** Desktop WASD + mouse drag, mobile virtual analog joystick + touch look, plus sliders for **Eye Height**, **Look Sensitivity**, **Walk Speed**, **Exposure**, **Sun/Daylight**, and a **Natural Head-Bob** toggle.
+A mobile-first browser-based architectural exploration prototype combining an interactive floor-plan workflow with a real-time Three.js villa scene.
 
-## Deploy to `mokshith7777/Vision-3d-villa` (`main` branch)
-Unzip `vision-3d-villa-v3.zip` into your repository root, commit, and push to `main`.
+## Experience
+- Real-time 3D scene with orbit and first-person camera modes
+- Ground, first-floor and terrace visibility controls
+- Clickable room directory and camera focus
+- Daylight / golden-hour / night lighting controls
+- Architectural cutaway toggle and graphics quality settings
+- Responsive desktop and touch-friendly UI
+
+## Run locally
+Serve this folder with any static web server. Three.js is loaded from a CDN, so an internet connection is required.
+
+## Important project status
+This is a procedural architectural concept model, not a construction-ready BIM model or a photogrammetry scan. Room sizes and geometry are illustrative. The Virtuu-style photorealistic 360° layer requires licensed panoramic captures or a commissioned photogrammetry/3D asset set; no fake panorama is presented as a real scan. The next production pass should replace the concept geometry with dimension-verified architectural drawings and optimized GLB assets while retaining the navigation and presentation shell.
+
+## Deployment
+GitHub Actions deploys the repository root to GitHub Pages on every push to `main`.
