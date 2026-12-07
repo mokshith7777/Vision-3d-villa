@@ -644,9 +644,34 @@ window.AppEngine = (function () {
     if (!state.avatar) return false;
     if (state.avatarSleeping) {
       state.avatarSleeping = false;
-      state.avatarSleepAnchor = null;
-      state.avatar.setPose("stand");
+      state.avatar.setPose("climb");
       state.cameraView = "third";
+      const path = (state.avatarClimbPath || []).slice().reverse();
+      if (!path.length) {
+        state.avatarSleepAnchor = null;
+        state.avatar.setPose("stand");
+        return false;
+      }
+      let segment = 0, progress = 0;
+      function descendFrame() {
+        const from = segment === 0 ? state.avatarSleepAnchor.position : path[segment - 1];
+        const to = path[segment];
+        progress += 0.055;
+        state.feetPos.lerpVectors(from, to, Math.min(1, progress));
+        if (progress >= 1) {
+          segment++; progress = 0;
+          if (segment >= path.length) {
+            state.feetPos.copy(path[path.length - 1]);
+            state.avatarSleepAnchor = null;
+            state.avatarClimbPath = null;
+            state.avatar.setPose("stand");
+            if (window.AppUI) window.AppUI.showToast("Back on the bedroom floor");
+            return;
+          }
+        }
+        requestAnimationFrame(descendFrame);
+      }
+      requestAnimationFrame(descendFrame);
       return false;
     }
     if (state.avatarClimbing) return false;
@@ -700,7 +725,7 @@ window.AppEngine = (function () {
       if (window.AppUI) window.AppUI.showToast("Move beside the bed steps, then tap Climb onto bed");
       return false;
     }
-    state.avatarClimbing = true;
+    state.avatarClimbing = true;\n    state.avatarClimbPath = [state.feetPos.clone()].concat(route.climb);
     state.cameraView = "third";
     state.vel.set(0, 0, 0);
     state.avatar.setPose("climb");
