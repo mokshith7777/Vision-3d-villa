@@ -93,6 +93,30 @@ jobs:
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Verify GitHub Pages publishing mode
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          response="${RUNNER_TEMP}/pages-settings.json"
+          code=$(curl --silent --show-error --output "${response}" --write-out "%{http_code}" \\
+            -H "Accept: application/vnd.github+json" \\
+            -H "Authorization: Bearer ${GH_TOKEN}" \\
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages")
+          echo "GitHub Pages settings HTTP: ${code}"
+          cat "${response}"
+          test "${code}" = "200"
+          python3 - "${response}" <<'PY'
+          import json, sys
+          data=json.load(open(sys.argv[1], encoding="utf-8"))
+          print("Pages build_type:", data.get("build_type", "not returned"))
+          print("Pages URL:", data.get("html_url", "not returned"))
+          if data.get("build_type") not in (None, "workflow"):
+              raise SystemExit("GitHub Pages is not configured to use GitHub Actions workflows.")
+          PY
 
       - name: Upload complete website
         uses: actions/upload-pages-artifact@v3
@@ -102,3 +126,15 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Inspect Pages deployment result
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set +e
+          curl --silent --show-error --location \\
+            -H "Accept: application/vnd.github+json" \\
+            -H "Authorization: Bearer ${GH_TOKEN}" \\
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pages/deployments/${GITHUB_SHA}"
+          echo
