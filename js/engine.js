@@ -20,7 +20,8 @@ window.AppEngine = (function () {
     cameraView: "first",
     avatar: null,
     avatarClock: 0,
-    avatarSleeping: false,\n    avatarClimbing: false,
+    avatarSleeping: false,
+    avatarClimbing: false,
     avatarSleepAnchor: null,
     sunTime: 10.5,
     lightsOn: true,
@@ -725,7 +726,8 @@ window.AppEngine = (function () {
       if (window.AppUI) window.AppUI.showToast("Move beside the bed steps, then tap Climb onto bed");
       return false;
     }
-    state.avatarClimbing = true;\n    state.avatarClimbPath = [state.feetPos.clone()].concat(route.climb);
+    state.avatarClimbing = true;
+    state.avatarClimbPath = [state.feetPos.clone()].concat(route.climb);
     state.cameraView = "third";
     state.vel.set(0, 0, 0);
     state.avatar.setPose("climb");
