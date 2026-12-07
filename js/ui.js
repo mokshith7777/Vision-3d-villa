@@ -150,7 +150,7 @@ window.AppUI = (function () {
     const start = (event) => {
       event.preventDefault();
       window.AppEngine.state.touchSprint = true;
-      button.classList.add("pressed");
+      button.classList.add("pressed");\n      if (button.setPointerCapture) button.setPointerCapture(event.pointerId);
     };
     const stop = () => {
       window.AppEngine.state.touchSprint = false;
