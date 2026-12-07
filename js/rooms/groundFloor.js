@@ -40,7 +40,7 @@ window.BuildGroundFloor = function (parent, MAT, eng) {
   // 55" Wall-Mounted Smart TV (replacing projector per preference) on East wall above Wardrobe
   const tvFrame = eng.addBox(b1, 0.18, 2.6, 4.4, MAT.metalBlack, 6.2, 9.2, -1.8);
   const tvScreen = eng.addBox(b1, 0.22, 2.4, 4.15, MAT.screenOn, 6.14, 9.2, -1.8);
-  eng.registerInteractive("g_b1_tv", "55" Smart TV", [tvFrame, tvScreen], (isOpen) => {
+  eng.registerInteractive("g_b1_tv", "55\" Smart TV", [tvFrame, tvScreen], (isOpen) => {
     tvScreen.material = isOpen ? MAT.screenOff : MAT.screenOn;
   });
 
