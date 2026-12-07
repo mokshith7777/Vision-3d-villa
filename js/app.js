@@ -101,13 +101,13 @@ function renderPlan(f){
 }
 function focusRoom(r){
  selectedRoomIndex=rooms.indexOf(r);activeFloor=r.floor;floors.forEach((g,i)=>g.visible=i===r.floor);
- const modelCenter=modelRoomCenters.get(selectedRoomIndex);if(modelCenter)target.copy(modelCenter);else target.set(...r.pos);$('view-title').textContent=r.name;$('view-subtitle').textContent=r.level+' · '+r.area;$('location-label').textContent=r.level+' / '+r.name.toUpperCase();
+ const modelCenter=modelRoomCenters.get(selectedRoomIndex);if(modelCenter)target.copy(modelCenter);else if(!modelCenter)target.set(...r.pos);if(importedModel&&modelFloorNodes.some(a=>a.length))modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=i===r.floor));$('view-title').textContent=r.name;$('view-subtitle').textContent=r.level+' · '+r.area;$('location-label').textContent=r.level+' / '+r.name.toUpperCase();
  $('room-name').textContent=r.name;$('room-description').textContent=r.desc;$('room-size').textContent=r.area;$('room-level').textContent=r.level;$('room-card').classList.remove('hidden');$('plan-panel').classList.remove('open');
  if(!orbit){const c=modelCenter||new THREE.Vector3(r.pos[0],1.7+r.floor*3.5,r.pos[2]);walkPos.set(c.x,c.y,c.z+1.8);}
  if(designRoom)designRoom.value=String(selectedRoomIndex);
  renderPlan(r.floor);
 }
-function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}renderPlan(v==='all'?0:Number(v));}
+function setFloor(v){activeFloor=v==='all'?'all':Number(v);floors.forEach((g,i)=>g.visible=activeFloor==='all'||i<=activeFloor);if(importedModel){const hasNamedFloors=modelFloorNodes.some(a=>a.length);importedModel.visible=true;if(hasNamedFloors)modelFloorNodes.forEach((nodes,i)=>nodes.forEach(n=>n.visible=activeFloor==='all'||i<=activeFloor));}$('view-title').textContent=v==='all'?'The Residence':floorNames[Number(v)];$('view-subtitle').textContent=v==='all'?'Exterior · Garden approach':'Architectural level selected';document.querySelectorAll('.floor').forEach(b=>b.classList.toggle('active',b.dataset.floor===String(v)));if(v!=='all'){target.set(0,Number(v)*3.5+1,0);radius=26;}else{target.set(0,3,0);radius=34;}renderPlan(v==='all'?0:Number(v));}
 function updateCamera(){if(orbit){const p=phi;camera.position.set(target.x+radius*Math.sin(p)*Math.sin(theta),target.y+radius*Math.cos(p),target.z+radius*Math.sin(p)*Math.cos(theta));camera.lookAt(target);}else{camera.position.copy(walkPos);camera.rotation.order='YXZ';camera.rotation.y=yaw;}}
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900);}
 renderer.domElement.addEventListener('pointerdown',e=>{drag=true;movedPointer=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
@@ -139,7 +139,7 @@ $('labels-toggle').onchange=e=>toast(e.target.checked?'Room labels enabled':'Roo
 
 let panoramaMesh=null,panoramaActive=false,panoramaUrl=null,worldVisibility=true;const panoramaLibrary=new Map();
 const designRoom=$('design-room'),placedObjects=[];
-let importedModel=null;const modelRoomCenters=new Map();
+let importedModel=null;const modelRoomCenters=new Map(),modelFloorNodes=[[],[],[]];
 $('model-file').onchange=async e=>{
  const file=e.target.files&&e.target.files[0];if(!file)return;
  if(!/\.(glb|gltf)$/i.test(file.name)){toast('Choose a .glb or .gltf model');return;}
@@ -148,11 +148,11 @@ $('model-file').onchange=async e=>{
   const loader=new GLTFLoader(),buffer=await file.arrayBuffer();
   loader.parse(buffer,'',gltf=>{
    if(importedModel){world.remove(importedModel);importedModel.traverse(o=>{if(o.isMesh)o.geometry.dispose();});}
-   importedModel=gltf.scene;modelRoomCenters.clear();
+   importedModel=gltf.scene;modelRoomCenters.clear();modelFloorNodes.forEach(a=>a.length=0);
    importedModel.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){const mats=Array.isArray(o.material)?o.material:[o.material];mats.forEach(m=>{if('envMapIntensity' in m)m.envMapIntensity=1.1;});}}});
    const bounds=new THREE.Box3().setFromObject(importedModel),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
    importedModel.position.x-=center.x;importedModel.position.z-=center.z;importedModel.position.y-=bounds.min.y;
-   world.add(importedModel);importedModel.updateMatrixWorld(true);importedModel.traverse(node=>{const n=(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!n)return;rooms.forEach((r,i)=>{const token=r.name.toLowerCase().replace(/[^a-z0-9]/g,'');if(n.includes(token)){node.userData.roomIndex=i;const bb=new THREE.Box3().setFromObject(node);modelRoomCenters.set(i,bb.getCenter(new THREE.Vector3()));}});});floors.forEach(g=>g.visible=false);exterior.visible=false;
+   world.add(importedModel);importedModel.updateMatrixWorld(true);importedModel.traverse(node=>{const n=(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');if(!n)return;const fi=n.includes('ground')?0:(n.includes('first')||n.includes('upper'))?1:(n.includes('terrace')||n.includes('roof'))?2:-1;if(fi>=0&&(node.isGroup||node.isMesh))modelFloorNodes[fi].push(node);rooms.forEach((r,i)=>{const token=r.name.toLowerCase().replace(/[^a-z0-9]/g,'');if(n.includes(token)){node.userData.roomIndex=i;const bb=new THREE.Box3().setFromObject(node);modelRoomCenters.set(i,bb.getCenter(new THREE.Vector3()));}});});floors.forEach(g=>g.visible=false);exterior.visible=false;
    const maxDim=Math.max(size.x,size.y,size.z);target.set(0,size.y*.48,0);radius=Math.max(18,maxDim*1.45);theta=.7;phi=1.08;setWalk(false);
    $('model-status').textContent='Loaded: '+file.name+' · '+size.x.toFixed(2)+' × '+size.y.toFixed(2)+' × '+size.z.toFixed(2)+' m (source units assumed metres)';
    $('view-title').textContent='Imported Blender model';$('view-subtitle').textContent='GLB / glTF · source dimensions preserved';toast('Blender model imported');
