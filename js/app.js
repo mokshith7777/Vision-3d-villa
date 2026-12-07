@@ -112,7 +112,7 @@ function updateCamera(){if(orbit){const p=phi;camera.position.set(target.x+radiu
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),1900);}
 renderer.domElement.addEventListener('pointerdown',e=>{drag=true;movedPointer=false;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
 renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;if(Math.abs(dx)+Math.abs(dy)>3)movedPointer=true;lastX=e.clientX;lastY=e.clientY;if(panoramaActive){panoramaYaw-=dx*.004;panoramaPitch=THREE.MathUtils.clamp(panoramaPitch-dy*.004,-1.35,1.35);camera.rotation.order='YXZ';camera.rotation.y=panoramaYaw;camera.rotation.x=panoramaPitch;}else if(orbit){theta-=dx*.005;phi=Math.max(.18,Math.min(1.48,phi+dy*.004));}else{yaw-=dx*.004;camera.rotation.x=Math.max(-1.2,Math.min(1.2,camera.rotation.x-dy*.004));}});
-renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('wheel',e=>{radius=Math.max(9,Math.min(65,radius+e.deltaY*.025));},{passive:true});
+renderer.domElement.addEventListener('pointerup',()=>drag=false);renderer.domElement.addEventListener('wheel',e=>{if(panoramaActive){camera.fov=THREE.MathUtils.clamp(camera.fov+e.deltaY*.035,48,100);camera.updateProjectionMatrix();}else radius=Math.max(9,Math.min(65,radius+e.deltaY*.025));},{passive:true});
 function addMeasureLabel(position,distance){
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=72;const ctx=canvas.getContext('2d');
  ctx.fillStyle='rgba(15,22,17,.88)';ctx.fillRect(0,0,256,72);ctx.strokeStyle='#d9bd91';ctx.lineWidth=2;ctx.strokeRect(2,2,252,68);
@@ -141,7 +141,30 @@ document.querySelectorAll('[data-plan]').forEach(b=>b.onclick=()=>setFloor(b.dat
 $('room-close').onclick=()=>$('room-card').classList.add('hidden');
 function stepRoom(direction){const floorRooms=rooms.filter(r=>r.floor===rooms[selectedRoomIndex].floor),idx=floorRooms.indexOf(rooms[selectedRoomIndex]),next=floorRooms[(idx+direction+floorRooms.length)%floorRooms.length];focusRoom(next);if(!orbit)toast('Door navigation · '+next.name);}
 $('previous-room').onclick=()=>stepRoom(-1);$('next-room').onclick=()=>stepRoom(1);
-function openSelectedPanorama(){const entry=panoramaLibrary.get(selectedRoomIndex);if(!entry){$('design-panel').classList.add('open');toast('Load a 360° image for '+rooms[selectedRoomIndex].name+' first');return;}if(panoramaActive)setPanoramaMode(false);panoramaMesh=entry.mesh;panoramaUrl=entry.url;panoramaRoomIndex=selectedRoomIndex;if(!panoramaMesh.parent)scene.add(panoramaMesh);setPanoramaMode(true);}
+function createDemoPanorama(index){
+ const room=rooms[index],canvas=document.createElement('canvas');canvas.width=2048;canvas.height=1024;
+ const ctx=canvas.getContext('2d');
+ const ceiling=ctx.createLinearGradient(0,0,0,360);ceiling.addColorStop(0,'#b9b4a8');ceiling.addColorStop(1,'#e0d8c8');ctx.fillStyle=ceiling;ctx.fillRect(0,0,2048,360);
+ const wall=ctx.createLinearGradient(0,350,0,730);wall.addColorStop(0,'#d9d1c1');wall.addColorStop(.55,'#c8bdab');wall.addColorStop(1,'#a99d89');ctx.fillStyle=wall;ctx.fillRect(0,350,2048,380);
+ const floor=ctx.createLinearGradient(0,720,0,1024);floor.addColorStop(0,'#80654b');floor.addColorStop(1,'#382f28');ctx.fillStyle=floor;ctx.fillRect(0,720,2048,304);
+ for(let x=0;x<2048;x+=256){ctx.fillStyle='rgba(75,60,45,.13)';ctx.fillRect(x,360,3,360);ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x+8,0,2,1024);}
+ for(let x of [230,790,1258,1818]){ctx.fillStyle='#574c3e';ctx.fillRect(x-9,420,300,255);ctx.fillStyle='#9ab2b0';ctx.fillRect(x,432,282,225);ctx.fillStyle='rgba(240,226,194,.45)';ctx.fillRect(x+132,432,5,225);ctx.fillRect(x,540,282,5);}
+ ctx.fillStyle='#6d5946';ctx.fillRect(610,640,830,105);ctx.fillStyle='#4b4037';ctx.fillRect(650,565,750,110);ctx.fillStyle='#8b7862';ctx.fillRect(680,580,690,52);
+ ctx.fillStyle='#c8b99e';ctx.fillRect(830,590,150,54);ctx.fillRect(1060,590,150,54);
+ ctx.fillStyle='rgba(30,27,23,.35)';ctx.fillRect(770,745,520,18);
+ ctx.fillStyle='rgba(255,255,255,.88)';ctx.font='28px sans-serif';ctx.textAlign='center';ctx.fillText(room.name.toUpperCase()+' · 360° PREVIEW',1024,970);
+ const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
+ const mesh=new THREE.Mesh(new THREE.SphereGeometry(45,96,64),new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide}));
+ return {mesh,url:null,source:'Built-in illustrative 360° preview',width:canvas.width,height:canvas.height,isDemo:true};
+}
+function openSelectedPanorama(){
+ let entry=panoramaLibrary.get(selectedRoomIndex);
+ if(!entry){entry=createDemoPanorama(selectedRoomIndex);panoramaLibrary.set(selectedRoomIndex,entry);toast('Illustrative 360° preview · upload a real room panorama in Design Studio');}
+ if(panoramaActive)setPanoramaMode(false);
+ panoramaMesh=entry.mesh;panoramaUrl=entry.url;panoramaRoomIndex=selectedRoomIndex;
+ if(!panoramaMesh.parent)scene.add(panoramaMesh);
+ setPanoramaMode(true);
+}
 $('open-room-panorama').onclick=openSelectedPanorama;
 $('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 function setTime(t){const daylight=Math.max(0,Math.sin((t-6)/15*Math.PI));sun.intensity=.18+daylight*3.1;hemi.intensity=.35+daylight*1.3;sun.position.set(-25+((t-12)*2),12+daylight*26,18);scene.background=new THREE.Color().setHSL(.58,.22,.12+daylight*.43);scene.fog.color.copy(scene.background);$('time-output').textContent=String(Math.floor(t)).padStart(2,'0')+':'+(t%1?'30':'00');}
@@ -201,26 +224,30 @@ $('undo-furniture').onclick=()=>{const last=placedObjects.pop();if(last){last.pa
 $('design-toggle').onclick=()=>{ $('design-panel').classList.toggle('open'); $('plan-panel').classList.remove('open'); };
 designRoom.onchange=()=>focusRoom(rooms[Number(designRoom.value)]);
 $('panorama-file').onchange=e=>{
- const file=e.target.files&&e.target.files[0];if(!file)return;if(!file.type.startsWith('image/')){toast('Choose an image file');return;}
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ if(!file.type.startsWith('image/')){toast('Choose a JPG, PNG or WebP panorama');e.target.value='';return;}
+ if(file.size>60*1024*1024){toast('Panorama is too large for reliable mobile viewing (max 60 MB)');e.target.value='';return;}
  if(panoramaActive)setPanoramaMode(false);
  const index=selectedRoomIndex,url=URL.createObjectURL(file),loader=new THREE.TextureLoader();
  loader.load(url,texture=>{
-  texture.colorSpace=THREE.SRGBColorSpace;const previous=panoramaLibrary.get(index);
-  if(previous){scene.remove(previous.mesh);previous.mesh.geometry.dispose();previous.mesh.material.map?.dispose();previous.mesh.material.dispose();URL.revokeObjectURL(previous.url);}
+  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;
+  const previous=panoramaLibrary.get(index);
+  if(previous){scene.remove(previous.mesh);previous.mesh.geometry.dispose();previous.mesh.material.map?.dispose();previous.mesh.material.dispose();if(previous.url)URL.revokeObjectURL(previous.url);}
+  const width=texture.image?.width||0,height=texture.image?.height||0,ratio=height?width/height:0;
   const mesh=new THREE.Mesh(new THREE.SphereGeometry(45,128,80),new THREE.MeshBasicMaterial({map:texture,side:THREE.BackSide}));
-  panoramaLibrary.set(index,{mesh,url,source:file.name,width:texture.image?.width||0,height:texture.image?.height||0});
+  panoramaLibrary.set(index,{mesh,url,source:file.name,width,height,isDemo:false});
   panoramaMesh=mesh;panoramaUrl=url;panoramaRoomIndex=index;scene.add(mesh);setPanoramaMode(true);
-  toast('360° view saved for '+rooms[index].name);
- },undefined,()=>{URL.revokeObjectURL(url);toast('Panorama could not be loaded');});
+  toast(ratio>1.7&&ratio<2.3?'360° panorama loaded · drag to look around':'Image opened · for correct 360° proportions use an equirectangular 2:1 panorama');
+ },undefined,()=>{URL.revokeObjectURL(url);toast('Image could not be decoded. Try a JPG or WebP file.');});
 };
 function setPanoramaMode(on){
- if(on&&!panoramaActive){panoramaSavedState={position:camera.position.clone(),rotation:camera.rotation.clone(),target:target.clone(),radius,theta,phi,orbit,walkPos:walkPos.clone(),yaw,activeFloor,selectedRoomIndex};}
- panoramaActive=on;if(panoramaMesh)panoramaMesh.visible=on;world.visible=!on;measurementGroup.visible=!on;
- if(on){orbit=true;panoramaYaw=0;panoramaPitch=0;const r=rooms[selectedRoomIndex],c=modelRoomCenters.get(selectedRoomIndex)||new THREE.Vector3(r.pos[0],r.floor*3.5+1.7,r.pos[2]);panoramaMesh.position.copy(c);camera.position.set(c.x,c.y,c.z+.001);camera.rotation.set(0,0,0);camera.lookAt(c.x,c.y,c.z-1);$('view-title').textContent=r.name+' · 360°';$('view-subtitle').textContent='Photographic room view · Return to saved 3D position';$('location-label').textContent='PANORAMA / '+r.name.toUpperCase();toast('360° panorama · '+r.name);}
- else if(panoramaSavedState){const s=panoramaSavedState;camera.position.copy(s.position);camera.rotation.copy(s.rotation);target.copy(s.target);radius=s.radius;theta=s.theta;phi=s.phi;orbit=s.orbit;walkPos.copy(s.walkPos);yaw=s.yaw;activeFloor=s.activeFloor;selectedRoomIndex=s.selectedRoomIndex;floors.forEach((g,i)=>g.visible=activeFloor==='all'||i===activeFloor);panoramaSavedState=null;$('location-label').textContent='3D EXPLORATION';$('view-title').textContent=rooms[selectedRoomIndex].name;$('view-subtitle').textContent='Returned to saved camera position';}
+ if(on&&!panoramaActive){panoramaSavedState={position:camera.position.clone(),rotation:camera.rotation.clone(),fov:camera.fov,target:target.clone(),radius,theta,phi,orbit,walkPos:walkPos.clone(),yaw,activeFloor,selectedRoomIndex};}
+ panoramaActive=on;if(panoramaMesh)panoramaMesh.visible=on;world.visible=!on;measurementGroup.visible=!on;document.body.classList.toggle('panorama-mode',on);$('panorama-hud').hidden=!on;
+ if(on){orbit=true;panoramaYaw=0;panoramaPitch=0;const r=rooms[selectedRoomIndex],c=modelRoomCenters.get(selectedRoomIndex)||new THREE.Vector3(r.pos[0],r.floor*3.5+1.7,r.pos[2]);panoramaMesh.position.copy(c);camera.position.copy(c);camera.rotation.order='YXZ';camera.rotation.set(0,0,0);camera.fov=78;camera.updateProjectionMatrix();camera.lookAt(c.x,c.y,c.z-1);$('view-title').textContent=r.name+' · 360°';$('view-subtitle').textContent=panoramaLibrary.get(selectedRoomIndex)?.isDemo?'Illustrative 360° preview · upload a real room panorama for photographic detail':'Photographic room view · Return to saved 3D position';$('location-label').textContent='PANORAMA / '+r.name.toUpperCase();toast('360° view opened · drag to look around');}
+ else if(panoramaSavedState){const s=panoramaSavedState;camera.position.copy(s.position);camera.rotation.copy(s.rotation);camera.fov=s.fov??48;camera.updateProjectionMatrix();target.copy(s.target);radius=s.radius;theta=s.theta;phi=s.phi;orbit=s.orbit;walkPos.copy(s.walkPos);yaw=s.yaw;activeFloor=s.activeFloor;selectedRoomIndex=s.selectedRoomIndex;floors.forEach((g,i)=>g.visible=activeFloor==='all'||i===activeFloor);panoramaSavedState=null;$('location-label').textContent='3D EXPLORATION';$('view-title').textContent=rooms[selectedRoomIndex].name;$('view-subtitle').textContent='Returned to saved camera position';}
 }
-$('panorama-toggle').onclick=()=>panoramaActive?setPanoramaMode(false):openSelectedPanorama();
-$('clear-panorama').onclick=()=>{if(panoramaActive)setPanoramaMode(false);const entry=panoramaLibrary.get(selectedRoomIndex);if(entry){scene.remove(entry.mesh);entry.mesh.geometry.dispose();entry.mesh.material.map?.dispose();entry.mesh.material.dispose();URL.revokeObjectURL(entry.url);panoramaLibrary.delete(selectedRoomIndex);}panoramaMesh=null;panoramaUrl=null;panoramaRoomIndex=-1;$('panorama-file').value='';toast('Current room panorama cleared');};
+$('panorama-toggle').onclick=()=>panoramaActive?setPanoramaMode(false):openSelectedPanorama();$('panorama-exit').onclick=()=>{if(panoramaActive)setPanoramaMode(false);};
+$('clear-panorama').onclick=()=>{if(panoramaActive)setPanoramaMode(false);const entry=panoramaLibrary.get(selectedRoomIndex);if(entry){scene.remove(entry.mesh);entry.mesh.geometry.dispose();entry.mesh.material.map?.dispose();entry.mesh.material.dispose();if(entry.url)URL.revokeObjectURL(entry.url);panoramaLibrary.delete(selectedRoomIndex);}panoramaMesh=null;panoramaUrl=null;panoramaRoomIndex=-1;$('panorama-file').value='';toast('Current room panorama cleared');};
 
 let previous=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-previous)/1000,.04);previous=now;if(!orbit&&!panoramaActive){const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw)),next=walkPos.clone();if(keys.w||keys.arrowup)next.addScaledVector(forward,dt*4.2);if(keys.s||keys.arrowdown)next.addScaledVector(forward,-dt*4.2);if(keys.a||keys.arrowleft)next.addScaledVector(right,-dt*3.6);if(keys.d||keys.arrowright)next.addScaledVector(right,dt*3.6);const level=rooms[selectedRoomIndex].floor,localY=1.7+level*3.5;let blocked=false;for(const w of wallSegments){const near=w.axis==='x'?Math.abs(next.x-w.fixed)<.48&&next.z>w.a-.35&&next.z<w.b+.35:Math.abs(next.z-w.fixed)<.48&&next.x>w.a-.35&&next.x<w.b+.35;if(near){blocked=true;break;}}if(!blocked){next.x=THREE.MathUtils.clamp(next.x,-28,28);next.z=THREE.MathUtils.clamp(next.z,-28,28);walkPos.copy(next);}walkPos.y=localY;camera.position.copy(walkPos);camera.rotation.order='YXZ';camera.rotation.y=yaw;}else if(!panoramaActive)updateCamera();renderer.render(scene,camera);}
 // Clickable doorway markers: each marker is a direct room-entry hotspot.
