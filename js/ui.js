@@ -186,7 +186,7 @@ window.AppUI = (function () {
     const avatarViewBtn = document.getElementById("btn-avatar-view");
     if (avatarViewBtn) avatarViewBtn.onclick = () => {
       const view = window.AppEngine.toggleAvatarView();
-      avatarViewBtn.textContent = view === "third" ? "👁 First Person" : "🧍 Character";
+      avatarViewBtn.textContent = view === "third" ? "🧍 Third Person" : "👁 First Person";
       showToast(view === "third" ? "Third-person character view" : "First-person view");
     };
     const avatarPoseBtn = document.getElementById("btn-avatar-pose");
