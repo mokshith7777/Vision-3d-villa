@@ -64,10 +64,36 @@ box(exterior,0,.05,0,22,.12,18,materials.grass,{shadow:false});}
 buildExterior();buildGround();buildFirst();buildTerrace();
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();let target=new THREE.Vector3(0,3,0),orbit=true,activeFloor='all',drag=false,lastX=0,lastY=0,theta=.7,phi=1.12,radius=34,walkPos=new THREE.Vector3(0,1.7,20),yaw=0,keys={},cutaway=false;
 const rooms=[{name:'Grand living',level:'GROUND',area:'10 × 7 m · concept',desc:'Open-plan living room with a direct relationship to the garden.',pos:[-5,1.5,-4],floor:0},{name:'Dining & kitchen',level:'GROUND',area:'10 × 7 m · concept',desc:'A connected family dining space with an open kitchen zone.',pos:[5,1.5,-4],floor:0},{name:'Primary suite',level:'GROUND',area:'10 × 7 m · concept',desc:'Private bedroom suite with a calm garden-facing outlook.',pos:[-5,1.5,5],floor:0},{name:'Family lounge',level:'GROUND',area:'10 × 7 m · concept',desc:'Flexible family room with generous daylight.',pos:[5,1.5,5],floor:0},{name:'Upper lounge',level:'FIRST',area:'10 × 7 m · concept',desc:'Private upstairs lounge overlooking the landscape.',pos:[-5,5,-4],floor:1},{name:'Bedroom suite',level:'FIRST',area:'10 × 7 m · concept',desc:'A quiet bedroom with built-in storage and daylight.',pos:[5,5,-4],floor:1},{name:'Bedroom 02',level:'FIRST',area:'10 × 7 m · concept',desc:'Secondary bedroom with garden views.',pos:[-5,5,5],floor:1},{name:'Terrace lounge',level:'TERRACE',area:'10 × 7 m · concept zone',desc:'An open-air rooftop retreat for evening gatherings.',pos:[-5,9,-3],floor:2}];
-let selectedRoomIndex=0,panoramaSavedState=null,panoramaRoomIndex=-1,aerialMode=false,panoramaYaw=0,panoramaPitch=0,movedPointer=false;
+let selectedRoomIndex=0,panoramaSavedState=null,panoramaRoomIndex=-1,aerialMode=false,panoramaYaw=0,panoramaPitch=0,movedPointer=false;const floorplanSVGs=new Map();
 const floorNames=['GROUND FLOOR','FIRST FLOOR','ROOFTOP TERRACE'];
+$('plan-file').onchange=async e=>{
+ const file=e.target.files&&e.target.files[0];if(!file)return;
+ try{
+  const raw=await file.text(),doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+  if(doc.querySelector('parsererror')||doc.documentElement.nodeName.toLowerCase()!=='svg')throw new Error('Invalid SVG document');
+  const root=doc.documentElement;
+  root.querySelectorAll('script,style,foreignObject,iframe,object,embed,link').forEach(n=>n.remove());
+  root.querySelectorAll('*').forEach(node=>Array.from(node.attributes).forEach(attr=>{
+   const name=attr.name.toLowerCase(),value=attr.value.trim();
+   if(name.startsWith('on')||name==='style'||((name==='href'||name==='xlink:href')&&!value.startsWith('#')))node.removeAttribute(attr.name);
+  }));
+  root.setAttribute('class','floorplan-svg uploaded-floorplan');
+  root.removeAttribute('width');root.removeAttribute('height');
+  if(!root.getAttribute('viewBox'))root.setAttribute('viewBox','0 0 1000 700');
+  root.setAttribute('preserveAspectRatio','xMidYMid meet');
+  root.querySelectorAll('[id]').forEach(node=>{
+   const id=node.id.toLowerCase().replace(/[^a-z0-9]/g,'');
+   const idx=rooms.findIndex(r=>id.includes(r.name.toLowerCase().replace(/[^a-z0-9]/g,'')));
+   if(idx>=0){node.setAttribute('data-room',String(idx));node.setAttribute('tabindex','0');}
+  });
+  const floor=activeFloor==='all'?0:activeFloor;
+  floorplanSVGs.set(floor,new XMLSerializer().serializeToString(root));renderPlan(floor);
+  toast('Architectural SVG loaded · room IDs are clickable when matched');
+ }catch(err){toast('SVG import failed: '+err.message);}
+};
 function renderPlan(f){
  const selected=rooms.filter(r=>r.floor===f),el=$('plan-content');
+ if(floorplanSVGs.has(f)){el.innerHTML=floorplanSVGs.get(f);el.querySelectorAll('[data-room]').forEach(node=>node.addEventListener('click',()=>focusRoom(rooms[Number(node.dataset.room)])));return;}
  const layouts={0:[[-5,-4],[5,-4],[-5,5],[5,5]],1:[[-5,-4],[5,-4],[-5,5],[5,5]],2:[[-5,-3]]};
  const coords=layouts[f]||layouts[0],rects=selected.map((r,i)=>{const [x,z]=coords[i],px=220+x*8,pz=170+z*8;return '<g class="svg-room '+(rooms[selectedRoomIndex]===r?'is-active':'')+'" data-room="'+rooms.indexOf(r)+'"><rect x="'+(px-38)+'" y="'+(pz-27)+'" width="76" height="54" rx="2"/><text x="'+px+'" y="'+(pz-4)+'">'+r.name.replace(' & ',' / ')+'</text><text class="svg-dim" x="'+px+'" y="'+(pz+12)+'">10 × 7 m*</text></g>';}).join('');
  el.innerHTML='<svg class="floorplan-svg" viewBox="0 0 440 340" role="img" aria-label="Interactive conceptual floor plan"><rect class="plan-boundary" x="128" y="35" width="184" height="270"/><path class="plan-corridor" d="M220 35V305 M128 170H312"/>'+rects+'<text class="plan-scale" x="220" y="326" text-anchor="middle">SCHEMATIC MODEL · *CONCEPT UNITS, NOT SURVEY DIMENSIONS</text></svg>';
@@ -136,7 +162,7 @@ $('model-file').onchange=async e=>{
 rooms.forEach((r,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=r.name+' · '+r.level;designRoom.appendChild(o);});
 function addFurniture(type){
  const index=Number(designRoom.value||0),r=rooms[index],parent=floors[r.floor],g=new THREE.Group();
- const x=r.pos[0]+1.25,z=r.pos[2]+.7,y=.38;
+ const c=modelRoomCenters.get(index),x=c?c.x+1.25:r.pos[0]+1.25,z=c?c.z+.7:r.pos[2]+.7,y=.38;
  const wood=materials.wood,dark=materials.dark,white=materials.white;
  if(type==='sofa'){box(g,0,0,0,2.2,.42,1, dark);box(g,0,.42,-.38,2.2,.72,.2,dark);box(g,-1.08,.35,0,.16,.6,1,wood);box(g,1.08,.35,0,.16,.6,1,wood);}
  if(type==='bed'){box(g,0,0,0,2.1,.32,2.4,wood);box(g,0,.32,0,2,.18,2.3,white);box(g,0,.5,-.88,1.9,.24,.42,white);}
@@ -144,7 +170,7 @@ function addFurniture(type){
  if(type==='plant'){cylinder(g,0,0,0,.28,.34,.48,wood,12);cylinder(g,0,.48,0,.06,.08,.8,materials.leaf,8);sphere(g,0,1.05,0,.42,materials.leaf);}
  if(type==='lamp'){cylinder(g,0,0,0,.045,.06,1.35,goldSafe(),8);sphere(g,0,1.42,0,.24,materials.gold);}
  if(type==='cabinet'){box(g,0,0,0,1.5,1.1,.5,wood);box(g,0,.55,.27,1.38,.9,.04,materials.white);}
- g.position.set(x,y+r.floor*3.5,z);parent.add(g);placedObjects.push({parent,group:g});
+ if(importedModel){const modelParent=world;g.position.set(x,c?c.y-1:r.floor*3.5+y,z);modelParent.add(g);placedObjects.push({parent:modelParent,group:g});}else{g.position.set(x,y+r.floor*3.5,z);parent.add(g);placedObjects.push({parent,group:g});}
  toast(type.toUpperCase()+' added to '+r.name);
 }
 function goldSafe(){return materials.gold;}
@@ -168,7 +194,7 @@ $('panorama-file').onchange=e=>{
 function setPanoramaMode(on){
  if(on&&!panoramaActive){panoramaSavedState={position:camera.position.clone(),rotation:camera.rotation.clone(),target:target.clone(),radius,theta,phi,orbit,walkPos:walkPos.clone(),yaw,activeFloor,selectedRoomIndex};}
  panoramaActive=on;if(panoramaMesh)panoramaMesh.visible=on;world.visible=!on;
- if(on){orbit=true;panoramaYaw=0;panoramaPitch=0;const r=rooms[selectedRoomIndex];panoramaMesh.position.set(r.pos[0],r.floor*3.5+1.7,r.pos[2]);camera.position.set(r.pos[0],r.floor*3.5+1.7,r.pos[2]+.001);camera.rotation.set(0,0,0);camera.lookAt(r.pos[0],r.floor*3.5+1.7,r.pos[2]-1);$('view-title').textContent=r.name+' · 360°';$('view-subtitle').textContent='Photographic room view · Return to saved 3D position';$('location-label').textContent='PANORAMA / '+r.name.toUpperCase();toast('360° panorama · '+r.name);}
+ if(on){orbit=true;panoramaYaw=0;panoramaPitch=0;const r=rooms[selectedRoomIndex],c=modelRoomCenters.get(selectedRoomIndex)||new THREE.Vector3(r.pos[0],r.floor*3.5+1.7,r.pos[2]);panoramaMesh.position.copy(c);camera.position.set(c.x,c.y,c.z+.001);camera.rotation.set(0,0,0);camera.lookAt(c.x,c.y,c.z-1);$('view-title').textContent=r.name+' · 360°';$('view-subtitle').textContent='Photographic room view · Return to saved 3D position';$('location-label').textContent='PANORAMA / '+r.name.toUpperCase();toast('360° panorama · '+r.name);}
  else if(panoramaSavedState){const s=panoramaSavedState;camera.position.copy(s.position);camera.rotation.copy(s.rotation);target.copy(s.target);radius=s.radius;theta=s.theta;phi=s.phi;orbit=s.orbit;walkPos.copy(s.walkPos);yaw=s.yaw;activeFloor=s.activeFloor;selectedRoomIndex=s.selectedRoomIndex;floors.forEach((g,i)=>g.visible=activeFloor==='all'||i===activeFloor);panoramaSavedState=null;$('location-label').textContent='3D EXPLORATION';$('view-title').textContent=rooms[selectedRoomIndex].name;$('view-subtitle').textContent='Returned to saved camera position';}
 }
 $('panorama-toggle').onclick=()=>panoramaActive?setPanoramaMode(false):openSelectedPanorama();
