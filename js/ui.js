@@ -171,9 +171,11 @@ window.AppUI = (function () {
     };
     const avatarPoseBtn = document.getElementById("btn-avatar-pose");
     if (avatarPoseBtn) avatarPoseBtn.onclick = () => {
-      const sleeping = window.AppEngine.toggleAvatarPose();
-      avatarPoseBtn.textContent = sleeping ? "↗ Get Up" : "🛏 Lie Down";
-      showToast(sleeping ? "Resting on bed" : "Standing");
+      const result = window.AppEngine.toggleAvatarPose();
+      const climbing = result === "climbing";
+      const resting = !!result && !climbing;
+      avatarPoseBtn.textContent = resting ? "↗ Get Up" : "🪜 Climb onto bed";
+      showToast(climbing ? "Climbing up to the mattress…" : resting ? "Resting on bed" : "Standing");
     };
 
     document.getElementById("btn-fullscreen").onclick = () => {
