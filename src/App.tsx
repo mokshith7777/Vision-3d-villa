@@ -1,578 +1,241 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import {
-  VILLA_MEASUREMENTS,
-  VILLA_ROOMS,
-  DOOR_HOTSPOTS,
-  RoomSpec,
-  ViewMode,
-} from './data/villaSchema';
-import { createVillaMaterials } from './engine/pbrMaterials';
-import { buildCompleteVillaScene, BuiltVillaScene } from './engine/villaSceneBuilder';
-import { VillaCollisionSystem } from './engine/collision';
-import { InteractiveFloorPlan } from './components/InteractiveFloorPlan';
-import { InspectorDrawer } from './components/InspectorDrawer';
 
-export const App: React.FC = () => {
-  const mountRef = useRef<HTMLDivElement | null>(null);
+type Mode = 'walk' | 'sit-bed' | 'sleep' | 'sit-sofa' | 'work';
+type Target = { id: string; label: string; position: THREE.Vector3; actions: string[] };
+const clamp = (v:number,a:number,b:number) => Math.max(a,Math.min(b,v));
+const ease = (t:number) => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
 
-  const [viewMode, setViewMode] = useState<ViewMode>('aerial');
-  const [activeFloor, setActiveFloor] = useState<0 | 1>(0);
-  const [currentRoomId, setCurrentRoomId] = useState<string>('g_hall');
-  const [showPlan, setShowPlan] = useState<boolean>(window.innerWidth > 760);
-  const [showInspector, setShowInspector] = useState<boolean>(false);
-  const [openStates, setOpenStates] = useState<Record<string, boolean>>({});
-  const [sunHour, setSunHour] = useState<number>(10.5);
-  const [exposure, setExposure] = useState<number>(1.14);
-  const [toast, setToast] = useState<string | null>(null);
-  const [playerSnapshot, setPlayerSnapshot] = useState<{ pos: [number, number, number]; yaw: number }>({
-    pos: [2.4, 0.48, -0.4],
-    yaw: 2.0,
-  });
-
-  const simRef = useRef({
-    mode: 'aerial' as ViewMode,
-    feetPos: new THREE.Vector3(2.4, VILLA_MEASUREMENTS.PLINTH_Y, -0.4),
-    targetFeetPos: new THREE.Vector3(2.4, VILLA_MEASUREMENTS.PLINTH_Y, -0.4),
-    gliding: false,
-    vel: new THREE.Vector3(),
-    yaw: 2.0,
-    pitch: -0.05,
-    targetYaw: 2.0,
-    targetPitch: -0.05,
-    aerialAngle: 0.78,
-    aerialPitch: 0.54,
-    aerialDist: 28,
-    panoYaw: 0,
-    panoPitch: 0,
-    joyX: 0,
-    joyY: 0,
-    bobPhase: 0,
-    sceneData: null as BuiltVillaScene | null,
-    collision: new VillaCollisionSystem(),
-    cubeRenderTarget: null as THREE.WebGLCubeRenderTarget | null,
-    cubeCamera: null as THREE.CubeCamera | null,
-    panoBox: null as THREE.Mesh | null,
-    sunLight: null as THREE.DirectionalLight | null,
-    hemiLight: null as THREE.HemisphereLight | null,
-    renderer: null as THREE.WebGLRenderer | null,
-    scene: null as THREE.Scene | null,
-  });
-
-  const notify = (msg: string) => {
-    setToast(msg);
-    window.clearTimeout((window as unknown as { __t?: number }).__t);
-    (window as unknown as { __t?: number }).__t = window.setTimeout(() => setToast(null), 2400);
-  };
-
-  const currentRoom: RoomSpec = VILLA_ROOMS.find((r) => r.id === currentRoomId) || VILLA_ROOMS[0];
-
-  const enterRoomFreeRoam = (room: RoomSpec) => {
-    const sim = simRef.current;
-    sim.mode = 'freeroam';
-    sim.targetFeetPos.set(room.cameraEntry.pos[0], room.cameraEntry.pos[1], room.cameraEntry.pos[2]);
-    sim.gliding = true;
-    sim.vel.set(0, 0, 0);
-    sim.targetYaw = room.cameraEntry.yaw;
-    sim.targetPitch = -0.04;
-    if (sim.panoBox) sim.panoBox.visible = false;
-    if (sim.sceneData) sim.sceneData.houseGroup.visible = true;
-
-    setViewMode('freeroam');
-    setActiveFloor(room.floor);
-    setCurrentRoomId(room.id);
-    notify(`Free-Roam 3D: ${room.name}`);
-  };
-
-  // Capture a LIVE 360° high-resolution cubemap panorama of the actual 3D PBR room!
-  const openRoomPanorama = (room: RoomSpec) => {
-    const sim = simRef.current;
-    if (!sim.renderer || !sim.scene || !sim.cubeCamera || !sim.panoBox || !sim.sceneData) return;
-
-    // Hide hotspots & pano box during 360° photographic capture
-    sim.panoBox.visible = false;
-    sim.sceneData.houseGroup.visible = true;
-    sim.sceneData.hotspotGroup.visible = false;
-
-    sim.cubeCamera.position.set(room.panoramaAnchor[0], room.panoramaAnchor[1], room.panoramaAnchor[2]);
-    sim.cubeCamera.update(sim.renderer, sim.scene);
-
-    // Show the captured 360° panorama sphere centered on the camera
-    sim.panoBox.position.copy(sim.cubeCamera.position);
-    sim.panoBox.visible = true;
-    sim.sceneData.hotspotGroup.visible = true;
-
-    sim.mode = 'panorama';
-    sim.panoYaw = sim.yaw;
-    sim.panoPitch = 0;
-
-    setViewMode('panorama');
-    setCurrentRoomId(room.id);
-    notify(`Live 360° Twin Captured: ${room.panoramaLabel}`);
-  };
-
-  const returnToFreeRoam = () => {
-    const sim = simRef.current;
-    sim.mode = 'freeroam';
-    sim.yaw = sim.panoYaw;
-    sim.targetYaw = sim.panoYaw;
-    sim.pitch = sim.panoPitch;
-    sim.targetPitch = sim.panoPitch;
-    if (sim.panoBox) sim.panoBox.visible = false;
-    if (sim.sceneData) sim.sceneData.houseGroup.visible = true;
-    setViewMode('freeroam');
-    notify('Returned to 3D Free-Roam at exact location');
-  };
-
-  const switchToAerial = () => {
-    const sim = simRef.current;
-    sim.mode = 'aerial';
-    if (sim.panoBox) sim.panoBox.visible = false;
-    if (sim.sceneData) sim.sceneData.houseGroup.visible = true;
-    setViewMode('aerial');
-    notify('Aerial Villa Overview');
-  };
-
-  const toggleInteractiveObject = (key: string) => {
-    const entry = simRef.current.sceneData?.interactives[key];
-    if (!entry) return;
-    entry.isOpen = !entry.isOpen;
-    entry.onToggle?.(entry.isOpen);
-    setOpenStates((prev) => ({ ...prev, [key]: entry.isOpen }));
-    notify(`${entry.label}: ${entry.isOpen ? 'Opened / Active' : 'Closed'}`);
-  };
-
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen?.().catch(() => {});
-    } else {
-      document.exitFullscreen?.().catch(() => {});
-    }
-  };
+export function App() {
+  const host = useRef<HTMLDivElement>(null);
+  const [hint,setHint] = useState<Target|null>(null);
+  const [mode,setMode] = useState<Mode>('walk');
+  const [day,setDay] = useState<'day'|'evening'|'sleep'>('day');
+  const [lamps,setLamps] = useState(true);
+  const [screen,setScreen] = useState(true);
+  const [drawer,setDrawer] = useState(false);
+  const [mobile,setMobile] = useState(false);
+  const [help,setHelp] = useState(true);
 
   useEffect(() => {
-    const sim = simRef.current;
-    if (!sim.scene || !sim.sunLight || !sim.hemiLight) return;
-    const isNight = sunHour >= 19.2 || sunHour < 6.2;
-    if (isNight) {
-      sim.scene.background = new THREE.Color(0x0b1220);
-      sim.scene.fog = new THREE.FogExp2(0x0b1220, 0.012);
-      sim.sunLight.intensity = 0.24;
-      sim.hemiLight.intensity = 0.44;
-    } else {
-      const t = Math.max(0, Math.min(1, (sunHour - 6) / 14));
-      const ang = t * Math.PI;
-      sim.sunLight.position.set(Math.cos(ang) * 28, Math.max(6, Math.sin(ang) * 26), 12);
-      const warm = sunHour < 8.5 || sunHour > 16.5;
-      const sky = warm ? 0xdba87e : 0xa6d2f0;
-      sim.scene.background = new THREE.Color(sky);
-      sim.scene.fog = new THREE.FogExp2(sky, 0.0065);
-      sim.sunLight.color.setHex(warm ? 0xffb46e : 0xfff8eb);
-      sim.sunLight.intensity = warm ? 1.18 : 1.48;
-      sim.hemiLight.intensity = warm ? 0.74 : 0.94;
+    const root=host.current; if(!root) return;
+    let alive=true;
+    const scene=new THREE.Scene(); scene.background=new THREE.Color('#c8d0d1'); scene.fog=new THREE.Fog('#c8d0d1',18,34);
+    const camera=new THREE.PerspectiveCamera(72,root.clientWidth/root.clientHeight,.08,90);
+    camera.position.set(0,1.65,3.65);
+    const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65)); renderer.setSize(root.clientWidth,root.clientHeight);
+    renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
+    renderer.outputColorSpace=THREE.SRGBColorSpace; root.appendChild(renderer.domElement);
+    const hemi=new THREE.HemisphereLight('#e6f0ff','#88715a',2.0); scene.add(hemi);
+    const sun=new THREE.DirectionalLight('#fff0d8',3.2); sun.position.set(-5,9,5); sun.castShadow=true;
+    sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-12; sun.shadow.camera.right=12; sun.shadow.camera.top=12; sun.shadow.camera.bottom=-12; sun.shadow.bias=-.00025; scene.add(sun);
+    const warm=new THREE.PointLight('#ffb875',55,11,2); warm.position.set(2,2.65,-1); scene.add(warm);
+    const fill=new THREE.PointLight('#ffd5a1',32,9,2); fill.position.set(-3,2.6,1); scene.add(fill);
+    const mats:Record<string,THREE.Material>={
+      concrete:new THREE.MeshStandardMaterial({color:'#aaa69e',roughness:.93}),
+      plaster:new THREE.MeshStandardMaterial({color:'#e5dfd3',roughness:.91}),
+      oak:new THREE.MeshStandardMaterial({color:'#a87543',roughness:.58}),
+      oakLight:new THREE.MeshStandardMaterial({color:'#c2925d',roughness:.54}),
+      black:new THREE.MeshStandardMaterial({color:'#202326',metalness:.72,roughness:.38}),
+      fabric:new THREE.MeshStandardMaterial({color:'#a9a092',roughness:.98}),
+      cream:new THREE.MeshStandardMaterial({color:'#ded3c1',roughness:.96}),
+      glass:new THREE.MeshPhysicalMaterial({color:'#d6e8eb',metalness:.08,roughness:.08,transmission:.72,transparent:true,opacity:.42,ior:1.5,thickness:.08}),
+      dark:new THREE.MeshStandardMaterial({color:'#34302c',roughness:.82}),
+      green:new THREE.MeshStandardMaterial({color:'#385b3c',roughness:.9}),
+      tile:new THREE.MeshStandardMaterial({color:'#777873',roughness:.76}),
+      glow:new THREE.MeshStandardMaterial({color:'#ffd09a',emissive:'#ff9e4d',emissiveIntensity:2.2})
+    };
+    const solids:THREE.Box3[]=[];
+    const targets:Target[]=[];
+    const addBox=(name:string,pos:[number,number,number],size:[number,number,number],mat:THREE.Material,solid=false,shadow=true)=>{
+      const m=new THREE.Mesh(new THREE.BoxGeometry(...size),mat); m.name=name; m.position.set(...pos); m.castShadow=shadow; m.receiveShadow=true; scene.add(m);
+      if(solid) solids.push(new THREE.Box3().setFromObject(m));
+      return m;
+    };
+    const addTarget=(id:string,label:string,p:[number,number,number],actions:string[])=>targets.push({id,label,position:new THREE.Vector3(...p),actions});
+    // Concrete shell and oak slab
+    addBox('oak floor',[0,-.13,0],[12,.26,9],mats.oak);
+    addBox('rear concrete wall',[0,2.1,-4.58],[12,4.2,.18],mats.concrete,true);
+    addBox('left concrete wall',[-6,2.1,0],[.18,4.2,9],mats.concrete,true);
+    addBox('right concrete wall',[6,2.1,0],[.18,4.2,9],mats.concrete,true);
+    addBox('front lintel',[0,4.12,4.48],[12,.16,.18],mats.concrete);
+    // Rear glazing: three large panes and black mullions
+    for(let i=0;i<4;i++) addBox('window mullion',[-4.5+i*3,2.55,-4.42],[.055,2.7,.07],mats.black);
+    addBox('window sill',[0,1.2,-4.42],[11.7,.09,.12],mats.black);
+    addBox('window header',[0,3.9,-4.42],[11.7,.08,.12],mats.black);
+    for(let i=0;i<3;i++) addBox('daylight pane',[-3+i*3,2.55,-4.46],[2.92,2.58,.025],new THREE.MeshPhysicalMaterial({color:'#b9d5dd',roughness:.12,metalness:.04,transmission:.25,transparent:true,opacity:.38}));
+    // Upper mezzanine at rear, leaving stair void on left-middle
+    addBox('mezzanine oak deck',[.9,3.05,-2.55],[10.1,.22,3.85],mats.oakLight);
+    addBox('mezzanine front fascia',[.9,2.88,-.62],[10.1,.34,.16],mats.oak);
+    // Railings, glass panels and steel posts
+    for(let i=0;i<9;i++){
+      const x=-3.75+i*1.15;
+      addBox('glass railing panel',[x,3.72,-.62],[1.1,1.38,.045],mats.glass);
+      addBox('railing post',[x-.55,3.72,-.62],[.045,1.45,.06],mats.black);
     }
-  }, [sunHour]);
-
-  useEffect(() => {
-    if (simRef.current.renderer) {
-      simRef.current.renderer.toneMappingExposure = exposure;
+    addBox('railing top rail',[.85,4.43,-.62],[10.2,.07,.09],mats.black);
+    // Stair run, open oak treads and side stringers
+    for(let i=0;i<12;i++){
+      const x=-3.55+i*.25, y=.14+i*.245, z=1.35-i*.25;
+      addBox('stair tread',[x,y,z],[.29,.12,.82],mats.oakLight,true);
     }
-  }, [exposure]);
-
-  useEffect(() => {
-    const container = mountRef.current;
-    if (!container) return;
-    const sim = simRef.current;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xa6d2f0);
-    sim.scene = scene;
-
-    const camera = new THREE.PerspectiveCamera(60, container.clientWidth / container.clientHeight, 0.1, 240);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = exposure;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    container.appendChild(renderer.domElement);
-    sim.renderer = renderer;
-
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envScene = new THREE.Scene();
-    envScene.background = new THREE.Color(0xb8dcf5);
-    envScene.add(new THREE.HemisphereLight(0xdbeafe, 0x567846, 1.35));
-    scene.environment = pmrem.fromScene(envScene, 0.04).texture;
-
-    const hemi = new THREE.HemisphereLight(0xe6f3ff, 0x5c754d, 0.92);
-    scene.add(hemi);
-    sim.hemiLight = hemi;
-
-    const sun = new THREE.DirectionalLight(0xfff8eb, 1.48);
-    sun.position.set(18, 24, 12);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
-    sun.shadow.camera.left = -22;
-    sun.shadow.camera.right = 22;
-    sun.shadow.camera.top = 22;
-    sun.shadow.camera.bottom = -22;
-    sun.shadow.bias = -0.0005;
-    scene.add(sun);
-    sim.sunLight = sun;
-
-    const indoorFill = new THREE.PointLight(0xfff2de, 0.9, 34);
-    indoorFill.position.set(0, 5.5, 0);
-    scene.add(indoorFill);
-
-    const materials = createVillaMaterials();
-    const sceneData = buildCompleteVillaScene(scene, materials);
-    sim.sceneData = sceneData;
-    sim.collision.buildFromScene(scene);
-
-    // Live 360° CubeCamera for Real Photographic Room Twin Capture
-    const cubeRT = new THREE.WebGLCubeRenderTarget(1024, {
-      generateMipmaps: true,
-      minFilter: THREE.LinearMipmapLinearFilter,
-    });
-    const cubeCam = new THREE.CubeCamera(0.1, 120, cubeRT);
-    scene.add(cubeCam);
-    sim.cubeRenderTarget = cubeRT;
-    sim.cubeCamera = cubeCam;
-
-    const panoMat = new THREE.MeshBasicMaterial({
-      envMap: cubeRT.texture,
-      side: THREE.BackSide,
-    });
-    const panoBox = new THREE.Mesh(new THREE.BoxGeometry(36, 36, 36), panoMat);
-    panoBox.visible = false;
-    scene.add(panoBox);
-    sim.panoBox = panoBox;
-
-    // Pointer Look & Tap Raycasting (supports interactive objects + 3D door floor hotspots)
-    const raycaster = new THREE.Raycaster();
-    const ndc = new THREE.Vector2();
-    let dragging = false;
-    let lastX = 0;
-    let lastY = 0;
-    let downX = 0;
-    let downY = 0;
-
-    const dom = renderer.domElement;
-    const onPointerDown = (e: PointerEvent) => {
-      dragging = true;
-      lastX = downX = e.clientX;
-      lastY = downY = e.clientY;
+    addBox('stair stringer left',[-3.72,1.52,-.05],[.12,3.05,.13],mats.black);
+    addBox('stair stringer right',[-.58,1.52,-.05],[.12,3.05,.13],mats.black);
+    // Under mezzanine kitchen at right
+    addBox('kitchen plinth',[3.75,.46,-3.25],[4.0,.9,1.05],mats.dark,true);
+    addBox('stone countertop',[3.75,.98,-3.25],[4.15,.13,1.15],mats.cream);
+    for(let i=0;i<4;i++) addBox('upper kitchen cabinet',[2.45+i*.9,2.15,-4.05],[.82,1.05,.48],mats.dark,true);
+    addBox('backsplash',[3.75,1.48,-4.05],[4.05,.65,.06],mats.tile);
+    addBox('sink',[4.45,1.06,-3.2],[.72,.025,.52],mats.black);
+    addTarget('faucet','Kitchen faucet',[4.45,1.3,-3.1],['Toggle faucet']);
+    addTarget('cabinet','Kitchen cabinets',[3.75,1.6,-3.9],['Open / close']);
+    addTarget('kitchen-light','Kitchen lighting',[5.1,2.1,-3.7],['Toggle lights']);
+    // Bathroom enclosure under mezzanine left
+    addBox('bathroom partition',[-4.65,1.4,-2.5],[.12,2.8,3.5],mats.plaster,true);
+    addBox('bathroom return',[-3.2,1.4,-.85],[2.9,2.8,.12],mats.plaster,true);
+    addBox('bathroom tile floor',[-4.55,.025,-2.55],[2.75,.05,3.35],mats.tile);
+    addBox('shower glass',[-5.15,1.25,-3.4],[.04,2.4,1.35],mats.glass);
+    addBox('bathroom vanity',[-4.25,.48,-1.65],[1.15,.9,.52],mats.oak,true);
+    addTarget('bath-door','Bathroom door',[-3.35,1.3,-2.3],['Open / close']);
+    // Living room sofa, rug and table
+    addBox('living rug',[0,.015,2.0],[4.5,.035,2.7],mats.cream,false,false);
+    addBox('sofa base',[0,.42,1.55],[3.25,.65,.95],mats.fabric,true);
+    addBox('sofa back',[0,.95,1.05],[3.25,.85,.3],mats.fabric,true);
+    for(const x of [-1.35,1.35]) addBox('sofa arm',[x,.78,1.55],[.35,.75,.95],mats.cream,true);
+    addBox('coffee table',[0,.42,3.05],[1.55,.12,.82],mats.oakLight,true);
+    for(const x of [-.62,.62]) for(const z of [2.76,3.34]) addBox('table leg',[x,.2,z],[.07,.42,.07],mats.black);
+    addTarget('sofa','Living room sofa',[0,1,1.35],['Sit']);
+    // Mezzanine bed and work desk
+    addBox('bed frame',[2.55,3.38,-2.55],[3.0,.38,2.2],mats.oak,true);
+    addBox('mattress',[2.55,3.67,-2.55],[2.9,.28,2.12],mats.cream);
+    addBox('duvet',[2.55,3.84,-2.25],[2.85,.12,1.45],mats.fabric);
+    for(const x of [1.65,2.55,3.45]) addBox('bed pillow',[x,3.88,-3.35],[.72,.2,.48],mats.cream);
+    addBox('bedside table',[4.55,3.42,-3.35],[.62,.7,.62],mats.oak,true);
+    const bedsideLamp=addBox('bedside lamp',[4.55,3.9,-3.35],[.22,.42,.22],mats.glow,false,false);
+    addTarget('bed','Mezzanine bed',[2.55,4.1,-2.55],['Sleep','Sit']);
+    addBox('desk top',[-1.9,3.82,-3.25],[2.2,.12,.8],mats.oakLight,true);
+    addBox('desk legs',[-2.8,3.4,-3.25],[.08,.8,.08],mats.black);
+    addBox('desk legs',[-1.0,3.4,-3.25],[.08,.8,.08],mats.black);
+    addBox('desk monitor',[-1.9,4.35,-3.45],[.92,.58,.08],mats.black);
+    const monitor=addBox('monitor display',[-1.9,4.35,-3.395],[.82,.46,.012],new THREE.MeshBasicMaterial({color:'#6f9b9d'}),false,false);
+    addTarget('desk','Workspace desk',[-1.9,4.1,-2.7],['Sit & Focus']);
+    addTarget('monitor','Monitor',[-1.9,4.4,-3.0],['Toggle screen']);
+    // Architectural light strips
+    const strip1=addBox('mezzanine LED strip',[.8,2.76,-.58],[9.5,.035,.035],mats.glow,false,false);
+    const strip2=addBox('kitchen LED strip',[3.75,1.84,-3.78],[3.9,.025,.025],mats.glow,false,false);
+    const plant=(x:number,z:number)=>{
+      addBox('planter',[x,.24,z],[.42,.45,.42],mats.dark);
+      const leaves=new THREE.Mesh(new THREE.IcosahedronGeometry(.42,1),mats.green); leaves.position.set(x,.85,z); leaves.scale.set(.8,1.5,.8); leaves.castShadow=true; scene.add(leaves);
     };
-    const onPointerMove = (e: PointerEvent) => {
-      if (!dragging) return;
-      const dx = e.clientX - lastX;
-      const dy = e.clientY - lastY;
-      lastX = e.clientX;
-      lastY = e.clientY;
-      if (sim.mode === 'aerial') {
-        sim.aerialAngle -= dx * 0.006;
-        sim.aerialPitch = Math.max(0.22, Math.min(1.38, sim.aerialPitch + dy * 0.005));
-      } else if (sim.mode === 'freeroam') {
-        sim.targetYaw -= dx * 0.0042;
-        sim.targetPitch = Math.max(-1.3, Math.min(1.3, sim.targetPitch - dy * 0.0038));
-      } else {
-        sim.panoYaw -= dx * 0.0045;
-        sim.panoPitch = Math.max(-1.25, Math.min(1.25, sim.panoPitch - dy * 0.004));
+    plant(-4.9,3.1); plant(4.9,2.2); plant(4.8,-.3);
+    // Daylight opening glow
+    const windowLight=new THREE.PointLight('#d7eaff',75,18,2); windowLight.position.set(0,3.2,-3.8); scene.add(windowLight);
+    // Camera control and collision
+    let yaw=0,pitch=0,locked=false,keys=new Set<string>(),last=performance.now();
+    let modeLocal:Mode='walk',transition:{from:THREE.Vector3,to:THREE.Vector3,fromYaw:number,toYaw:number,fromPitch:number,toPitch:number,start:number,duration:number}|null=null;
+    const eye=new THREE.Vector3(),dir=new THREE.Vector3();
+    const move=(dx:number,dz:number)=>{
+      const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));
+      const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+      const delta=forward.multiplyScalar(dz).add(right.multiplyScalar(dx));
+      const next=camera.position.clone().add(delta);
+      next.x=clamp(next.x,-5.65,5.65); next.z=clamp(next.z,-4.25,4.15);
+      const floorY=next.z<-.75 && next.x>-.2 ? 3.05 : 0;
+      const stairZone=next.x>-3.9&&next.x<-.35&&next.z>-.9&&next.z<1.55;
+      let targetY= floorY+1.65;
+      if(stairZone){const progress=clamp((1.55-next.z)/2.45,0,1); targetY=1.65+progress*3.05;}
+      const candidate=new THREE.Vector3(next.x,targetY,next.z);
+      const body=new THREE.Box3(new THREE.Vector3(candidate.x-.28,candidate.y-.82,candidate.z-.28),new THREE.Vector3(candidate.x+.28,candidate.y+.82,candidate.z+.28));
+      const blocked=solids.some(b=>body.intersectsBox(b));
+      if(!blocked) camera.position.lerp(candidate,.78);
+    };
+    const onKey=(e:KeyboardEvent)=>{keys.add(e.key.toLowerCase()); if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase())) e.preventDefault();};
+    const offKey=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase());
+    const onMouse=(e:MouseEvent)=>{if(locked&&modeLocal==='walk'){yaw-=e.movementX*.0022;pitch=clamp(pitch-e.movementY*.0022,-1.35,1.35);}};
+    const onLock=()=>{locked=document.pointerLockElement===renderer.domElement;};
+    const onClick=()=>{if(!('ontouchstart' in window)&&modeLocal==='walk'&&!locked) renderer.domElement.requestPointerLock?.();};
+    renderer.domElement.addEventListener('click',onClick);
+    document.addEventListener('pointerlockchange',onLock); document.addEventListener('mousemove',onMouse);
+    window.addEventListener('keydown',onKey); window.addEventListener('keyup',offKey);
+    let touchStart:{x:number,y:number}|null=null;
+    const onTouchStart=(e:TouchEvent)=>{if(e.touches.length){touchStart={x:e.touches[0].clientX,y:e.touches[0].clientY};}};
+    const onTouchMove=(e:TouchEvent)=>{if(touchStart&&modeLocal==='walk'&&e.touches.length){const t=e.touches[0];yaw-=(t.clientX-touchStart.x)*.004;pitch=clamp(pitch-(t.clientY-touchStart.y)*.004,-1.3,1.3);touchStart={x:t.clientX,y:t.clientY};}};
+    renderer.domElement.addEventListener('touchstart',onTouchStart,{passive:true}); renderer.domElement.addEventListener('touchmove',onTouchMove,{passive:true});
+    const begin=(m:Mode)=>{
+      const from=camera.position.clone(); let to=from.clone(),ty=yaw,tp=pitch;
+      if(m==='sleep'){to.set(2.55,4.0,-3.0);ty=0;tp=.28;}
+      if(m==='sit-bed'){to.set(2.55,4.65,-1.55);ty=0;tp=-.12;}
+      if(m==='sit-sofa'){to.set(0,1.08,1.75);ty=0;tp=-.05;}
+      if(m==='work'){to.set(-1.9,4.75,-1.85);ty=0;tp=-.08;}
+      if(m==='walk') return;
+      transition={from,to,fromYaw:yaw,toYaw:ty,fromPitch:pitch,toPitch:tp,start:performance.now(),duration:1050}; modeLocal=m;
+    };
+    const stand=()=>{const p=camera.position.clone(); const upper=p.y>2.8; const to=new THREE.Vector3(p.x,upper?4.7:1.65,p.z+(upper?-.55:-.35)); transition={from:p,to,fromYaw:yaw,toYaw:yaw,fromPitch:pitch,toPitch:0,start:performance.now(),duration:800};modeLocal='walk';};
+    const doAction=(id:string,action:string)=>{
+      if(id==='bed'&&action==='Sleep'){begin('sleep');}
+      else if(id==='bed'&&action==='Sit'){begin('sit-bed');}
+      else if(id==='sofa'){begin('sit-sofa');}
+      else if(id==='desk'){begin('work');}
+      else if(id==='kitchen-light'||id==='monitor'||id==='cabinet'||id==='bath-door'||id==='faucet'){
+        const obj=scene.getObjectByName(id==='kitchen-light'?'kitchen LED strip':id==='monitor'?'monitor display':id==='cabinet'?'upper kitchen cabinet':id==='bath-door'?'bathroom door':'sink');
+        if(obj){if(id==='kitchen-light'){obj.visible=!obj.visible;}else if(id==='monitor'){(obj as THREE.Mesh).material=new THREE.MeshBasicMaterial({color:obj.visible?'#111111':'#6f9b9d'});}else{obj.rotation.y+=Math.PI/2;}}
       }
     };
-    const onPointerUp = (e: PointerEvent) => {
-      dragging = false;
-      if (sim.mode === 'freeroam' && Math.hypot(e.clientX - downX, e.clientY - downY) < 7) {
-        const rect = dom.getBoundingClientRect();
-        ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(ndc, camera);
-        const hits = raycaster.intersectObjects(sceneData.raycastTargets, false);
-        if (hits.length > 0 && hits[0].distance < 14) {
-          const hitObj = hits[0].object;
-          if (hitObj.userData.doorTargetRoomId) {
-            const targetRoom = VILLA_ROOMS.find((r) => r.id === hitObj.userData.doorTargetRoomId);
-            if (targetRoom) enterRoomFreeRoam(targetRoom);
-            return;
-          }
-          if (hitObj.userData.interactiveKey) {
-            toggleInteractiveObject(hitObj.userData.interactiveKey);
-          }
-        }
+    const ray=new THREE.Raycaster();
+    const actionListener=(e:Event)=>{const d=(e as CustomEvent).detail as {id:string;action:string};doAction(d.id,d.action);};
+    const standListener=()=>stand();
+    const presetListener=(e:Event)=>{const name=(e as CustomEvent).detail as string;let to=new THREE.Vector3(0,1.65,3.65),ty=0,tp=0;if(name.includes('Downstairs'))to.set(0,1.65,3.65);else if(name.includes('Mezzanine'))to.set(0,4.7,-.1);else{to.set(0,6.8,8.5);tp=-.42;}transition={from:camera.position.clone(),to,fromYaw:yaw,toYaw:ty,fromPitch:pitch,toPitch:tp,start:performance.now(),duration:1100};modeLocal='walk';};
+    window.addEventListener('loft-action',actionListener);window.addEventListener('loft-stand',standListener);window.addEventListener('loft-preset',presetListener);
+    const resize=()=>{if(!alive)return;camera.aspect=root.clientWidth/root.clientHeight;camera.updateProjectionMatrix();renderer.setSize(root.clientWidth,root.clientHeight);};
+    const ro=new ResizeObserver(resize); ro.observe(root);
+    const tick=(now:number)=>{
+      if(!alive)return; const dt=Math.min((now-last)/1000,.04); last=now;
+      if(transition){const t=clamp((now-transition.start)/transition.duration,0,1),e=ease(t);camera.position.lerpVectors(transition.from,transition.to,e);yaw=THREE.MathUtils.lerp(transition.fromYaw,transition.toYaw,e);pitch=THREE.MathUtils.lerp(transition.fromPitch,transition.toPitch,e);if(t>=1)transition=null;}
+      if(modeLocal==='walk'&&!transition){
+        const fast=keys.has('shift'),speed=(fast?3.8:2.15)*dt;
+        let f=0,s=0;if(keys.has('w')||keys.has('arrowup'))f+=1;if(keys.has('s')||keys.has('arrowdown'))f-=1;if(keys.has('a')||keys.has('arrowleft'))s-=1;if(keys.has('d')||keys.has('arrowright'))s+=1;
+        if(f||s)move(s*speed,f*speed);
+        if(keys.has('1')){const t=targets.find(x=>x.id==='bed');if(t)doAction('bed','Sleep');keys.delete('1');}
+        if(keys.has('2')){const t=targets.find(x=>x.id==='bed');if(t)doAction('bed','Sit');keys.delete('2');}
       }
-    };
-    const onWheel = (e: WheelEvent) => {
-      if (sim.mode === 'aerial') {
-        sim.aerialDist = Math.max(12, Math.min(48, sim.aerialDist + e.deltaY * 0.02));
+      camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+      let found:Target|null=null;
+      if(modeLocal==='walk'){
+        camera.getWorldDirection(dir);ray.set(camera.position,dir);const hits=ray.intersectObjects(scene.children,true);
+        const hit=hits[0]; if(hit){const t=targets.find(x=>x.position.distanceTo(camera.position)<2.15&&x.position.distanceTo(hit.point)<2.6);if(t)found=t;}
       }
+      window.dispatchEvent(new CustomEvent('loft-hint',{detail:found?.id??null}));
+      // dynamic light states
+      const sleeping=modeLocal==='sleep'; const evening=day==='evening';
+      renderer.toneMappingExposure=sleeping||day==='sleep'?.72:evening?.88:1.08;
+      hemi.intensity=sleeping||day==='sleep'?.65:evening?1.15:2.0;
+      sun.intensity=sleeping||day==='sleep'?.08:evening?.55:3.2;
+      warm.intensity=lamps||sleeping? (sleeping?38:55):0; fill.intensity=lamps?32:0;
+      bedsideLamp.visible=lamps||sleeping;strip1.visible=lamps||sleeping;strip2.visible=lamps;
+      windowLight.intensity=sleeping||day==='sleep'?0:day==='evening'?18:75;
+      renderer.render(scene,camera); requestAnimationFrame(tick);
     };
+    const frame=requestAnimationFrame(tick);
+    const hintListener=(e:Event)=>{const id=(e as CustomEvent).detail as string|null;setHint(id?targets.find(t=>t.id===id)??null:null);};
+    window.addEventListener('loft-hint',hintListener);
+    setMobile('ontouchstart' in window);
+    return()=>{alive=false;cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('loft-hint',hintListener);window.removeEventListener('loft-action',actionListener);window.removeEventListener('loft-stand',standListener);window.removeEventListener('loft-preset',presetListener);renderer.domElement.removeEventListener('click',onClick);renderer.domElement.removeEventListener('touchstart',onTouchStart);renderer.domElement.removeEventListener('touchmove',onTouchMove);document.removeEventListener('pointerlockchange',onLock);document.removeEventListener('mousemove',onMouse);window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',offKey);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=o.material;if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}});renderer.dispose();root.removeChild(renderer.domElement);};
+  },[lamps,day]);
 
-    dom.addEventListener('pointerdown', onPointerDown);
-    dom.addEventListener('pointermove', onPointerMove);
-    dom.addEventListener('pointerup', onPointerUp);
-    dom.addEventListener('wheel', onWheel, { passive: true });
-
-    const keys: Record<string, boolean> = {};
-    const onKeyDown = (e: KeyboardEvent) => { keys[e.code] = true; };
-    const onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-
-    const onResize = () => {
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
-    };
-    window.addEventListener('resize', onResize);
-
-    let lastTime = performance.now();
-    let frameCount = 0;
-    let rafId = 0;
-
-    const animate = (now: number) => {
-      rafId = requestAnimationFrame(animate);
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      materials.poolWaterTex.offset.x = (materials.poolWaterTex.offset.x + dt * 0.04) % 1;
-      materials.poolWaterTex.offset.y = (materials.poolWaterTex.offset.y + dt * 0.025) % 1;
-
-      if (sim.mode === 'aerial') {
-        sim.aerialAngle += dt * 0.07;
-        const cx = Math.cos(sim.aerialAngle) * Math.cos(sim.aerialPitch) * sim.aerialDist;
-        const cy = 3.0 + Math.sin(sim.aerialPitch) * sim.aerialDist;
-        const cz = 3.0 + Math.sin(sim.aerialAngle) * Math.cos(sim.aerialPitch) * sim.aerialDist;
-        camera.position.set(cx, cy, cz);
-        camera.lookAt(0, 2.6, 3.0);
-      } else if (sim.mode === 'freeroam') {
-        sim.yaw += (sim.targetYaw - sim.yaw) * Math.min(1, dt * 16);
-        sim.pitch += (sim.targetPitch - sim.pitch) * Math.min(1, dt * 16);
-
-        if (sim.gliding) {
-          sim.feetPos.lerp(sim.targetFeetPos, Math.min(1, dt * 9));
-          if (sim.feetPos.distanceTo(sim.targetFeetPos) < 0.06) {
-            sim.feetPos.copy(sim.targetFeetPos);
-            sim.gliding = false;
-          }
-        } else {
-          let fwd = -sim.joyY + (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
-          let strafe = sim.joyX + (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0);
-          const mag = Math.hypot(fwd, strafe);
-          if (mag > 1) { fwd /= mag; strafe /= mag; }
-
-          const speed = 3.4;
-          const sinY = Math.sin(sim.yaw);
-          const cosY = Math.cos(sim.yaw);
-          const tvx = (-sinY * fwd + cosY * strafe) * speed;
-          const tvz = (-cosY * fwd - sinY * strafe) * speed;
-
-          sim.vel.x += (tvx - sim.vel.x) * Math.min(1, dt * 10);
-          sim.vel.z += (tvz - sim.vel.z) * Math.min(1, dt * 10);
-
-          const openMap: Record<string, boolean> = {};
-          Object.values(sceneData.interactives).forEach((e) => { openMap[e.key] = e.isOpen; });
-
-          const resolved = sim.collision.resolveHorizontal(
-            sim.feetPos.x + sim.vel.x * dt,
-            sim.feetPos.z + sim.vel.z * dt,
-            sim.feetPos.y,
-            VILLA_MEASUREMENTS.EYE_HEIGHT,
-            openMap
-          );
-          sim.feetPos.x = resolved.x;
-          sim.feetPos.z = resolved.z;
-
-          const targetY = sim.collision.getFloorHeight(sim.feetPos.x, sim.feetPos.z, sim.feetPos.y);
-          sim.feetPos.y += (targetY - sim.feetPos.y) * Math.min(1, dt * 14);
-        }
-
-        const horizSpeed = Math.hypot(sim.vel.x, sim.vel.z);
-        if (horizSpeed > 0.2 && !sim.gliding) sim.bobPhase += dt * 8.0;
-        const bob = horizSpeed > 0.2 && !sim.gliding ? Math.sin(sim.bobPhase) * 0.035 : 0;
-
-        camera.position.set(
-          sim.feetPos.x,
-          sim.feetPos.y + VILLA_MEASUREMENTS.EYE_HEIGHT + bob,
-          sim.feetPos.z
-        );
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = sim.yaw;
-        camera.rotation.x = sim.pitch;
-
-        frameCount++;
-        if (frameCount % 10 === 0) {
-          setPlayerSnapshot({ pos: [sim.feetPos.x, sim.feetPos.y, sim.feetPos.z], yaw: sim.yaw });
-          const fl = sim.feetPos.y >= VILLA_MEASUREMENTS.F1_Y - 0.8 ? 1 : 0;
-          const matched = VILLA_ROOMS.find(
-            (r) =>
-              (r.floor === fl || (fl === 0 && r.zone === 'Compound Leisure')) &&
-              sim.feetPos.x >= r.bounds.x1 &&
-              sim.feetPos.x <= r.bounds.x2 &&
-              sim.feetPos.z >= r.bounds.z1 &&
-              sim.feetPos.z <= r.bounds.z2
-          );
-          if (matched) {
-            setCurrentRoomId(matched.id);
-            setActiveFloor(matched.floor);
-          }
-        }
-      } else {
-        camera.position.copy(panoBox.position);
-        camera.rotation.order = 'YXZ';
-        camera.rotation.y = sim.panoYaw;
-        camera.rotation.x = sim.panoPitch;
-      }
-
-      Object.values(sceneData.interactives).forEach((entry) => {
-        entry.onAnimate?.(entry.isOpen, dt);
-      });
-
-      renderer.render(scene, camera);
-    };
-    rafId = requestAnimationFrame(animate);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', onResize);
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      renderer.dispose();
-    };
-  }, []);
-
-  const handleJoystickMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (e.buttons === 0 && e.pointerType === 'mouse') return;
-    simRef.current.gliding = false;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const dx = e.clientX - (rect.left + rect.width / 2);
-    const dy = e.clientY - (rect.top + rect.height / 2);
-    const maxR = 30;
-    const dist = Math.hypot(dx, dy);
-    const cx = dist > maxR ? (dx / dist) * maxR : dx;
-    const cy = dist > maxR ? (dy / dist) * maxR : dy;
-    simRef.current.joyX = cx / maxR;
-    simRef.current.joyY = cy / maxR;
-    const knob = e.currentTarget.firstElementChild as HTMLElement | null;
-    if (knob) knob.style.transform = `translate(${cx}px, ${cy}px)`;
-  };
-
-  const resetJoystick = (e: React.PointerEvent<HTMLDivElement>) => {
-    simRef.current.joyX = 0;
-    simRef.current.joyY = 0;
-    const knob = e.currentTarget.firstElementChild as HTMLElement | null;
-    if (knob) knob.style.transform = 'translate(0px, 0px)';
-  };
-
-  const activeDoors = DOOR_HOTSPOTS.filter((d) => d.floor === activeFloor);
-
-  return (
-    <div className="hybrid-app">
-      <div ref={mountRef} className="webgl-viewport" />
-
-      {toast && <div className="toast-pill">{toast}</div>}
-
-      <header className="top-hud">
-        <div className="hud-cluster">
-          <button className={`hud-btn ${viewMode === 'aerial' ? 'active' : ''}`} onClick={switchToAerial}>
-            🚁 Aerial
-          </button>
-          <button
-            className={`hud-btn ${viewMode === 'freeroam' ? 'active' : ''}`}
-            onClick={() => (viewMode === 'panorama' ? returnToFreeRoam() : enterRoomFreeRoam(currentRoom))}
-          >
-            🚶 3D Walk
-          </button>
-          <button
-            className={`hud-btn pano-btn ${viewMode === 'panorama' ? 'active' : ''}`}
-            onClick={() => openRoomPanorama(currentRoom)}
-          >
-            🌐 360° Twin
-          </button>
-        </div>
-
-        <div className="hud-cluster">
-          <button className="hud-btn" onClick={() => setShowPlan((v) => !v)}>
-            🗺 Plan
-          </button>
-          <button className="hud-btn" onClick={() => setShowInspector((v) => !v)}>
-            📐 Specs
-          </button>
-          <button className="hud-btn" onClick={toggleFullscreen} title="Fullscreen">
-            ⛶
-          </button>
-        </div>
-      </header>
-
-      {viewMode === 'panorama' && (
-        <div className="pano-banner">
-          <span>🌐 <b>{currentRoom.panoramaLabel}</b></span>
-          <button onClick={returnToFreeRoam}>← Return to 3D Walk</button>
-        </div>
-      )}
-
-      {showPlan && (
-        <InteractiveFloorPlan
-          activeFloor={activeFloor}
-          onChangeFloor={(f) => setActiveFloor(f)}
-          currentRoomId={currentRoomId}
-          playerPos={playerSnapshot.pos}
-          playerYaw={playerSnapshot.yaw}
-          onSelectRoomFreeRoam={enterRoomFreeRoam}
-          onSelectRoomPanorama={openRoomPanorama}
-        />
-      )}
-
-      {showInspector && (
-        <InspectorDrawer
-          room={currentRoom}
-          openStates={openStates}
-          onToggleInteractive={toggleInteractiveObject}
-          onOpenPanorama={openRoomPanorama}
-          onClose={() => setShowInspector(false)}
-        />
-      )}
-
-      {viewMode === 'freeroam' && (
-        <div
-          className="touch-joystick"
-          onPointerDown={handleJoystickMove}
-          onPointerMove={handleJoystickMove}
-          onPointerUp={resetJoystick}
-          onPointerCancel={resetJoystick}
-        >
-          <div className="touch-knob" />
-        </div>
-      )}
-
-      <footer className="bottom-dock">
-        <div className="door-hotspots">
-          <span className="dock-label">Doors:</span>
-          {activeDoors.map((door) => (
-            <button
-              key={door.id}
-              className="door-chip"
-              onClick={() => {
-                const target = VILLA_ROOMS.find((r) => r.id === door.targetRoomId);
-                if (target) enterRoomFreeRoam(target);
-              }}
-            >
-              🚪 {door.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="env-sliders">
-          <label>
-            ☀ Sky
-            <input type="range" min={6} max={22} step={0.5} value={sunHour} onChange={(e) => setSunHour(parseFloat(e.target.value))} />
-          </label>
-          <label>
-            📷 Exp
-            <input type="range" min={0.75} max={1.45} step={0.05} value={exposure} onChange={(e) => setExposure(parseFloat(e.target.value))} />
-          </label>
-        </div>
-      </footer>
-    </div>
-  );
-};
+  const act=(action:string)=>{if(action==='Wake Up'||action==='Stand Up'){window.dispatchEvent(new CustomEvent('loft-stand'));setMode('walk');setDay('day');return;}if(!hint)return;window.dispatchEvent(new CustomEvent('loft-action',{detail:{id:hint.id,action}}));setMode(action==='Sleep'?'sleep':action==='Sit'?'sit-bed':action==='Sit & Focus'?'work':'walk');if(action==='Sleep')setDay('sleep');};
+  const actions=hint?.actions??[];
+  const preset=(which:string)=>{const msg=which==='Overview'?'Overview camera preset':which==='Downstairs'?'Downstairs camera preset':'Mezzanine camera preset';window.dispatchEvent(new CustomEvent('loft-preset',{detail:msg}));};
+  return <main className="app-shell">
+    <div className="viewport" ref={host}/>
+    <header className="topbar"><div className="brandmark">V<span>3</span></div><div><strong>MEZZANINE / 01</strong><small>STUDIO LOFT EXPERIENCE</small></div><div className="top-spacer"/><span className="live-dot"/> <span className="status">INTERACTIVE WALKTHROUGH</span><button className="icon-btn" onClick={()=>setHelp(v=>!v)} aria-label="Toggle help">?</button></header>
+    <div className="scene-title"><span>01 — THE STUDIO</span><h1>Quietly<br/><em>considered.</em></h1><p>Concrete shell · Oak warmth · Open volume</p></div>
+    <div className="controls-note">{mobile?'TOUCH + DRAG TO LOOK':'CLICK SCENE TO EXPLORE'} <span>·</span> WASD / ARROWS <span>·</span> SHIFT RUN</div>
+    {hint&&mode==='walk'&&<section className="interaction"><small>INTERACTION AVAILABLE</small><b>{hint.label}</b><div className="action-row">{actions.map((a,i)=><button key={a} onClick={()=>act(a)}>{a}<kbd>{i+1}</kbd></button>)}</div></section>}
+    {mode!=='walk'&&<section className="interaction active"><small>CAMERA MODE</small><b>{mode==='sleep'?'Rest mode':mode==='work'?'Focus mode':'Seated view'}</b><button className="primary" onClick={()=>act(mode==='sleep'?'Wake Up':'Stand Up')}>{mode==='sleep'?'Wake Up':'Stand Up'} <kbd>ESC</kbd></button></section>}
+    <aside className="side-controls"><button onClick={()=>setDrawer(v=>!v)} className="panel-toggle">⌘ <span>SCENE</span></button>{drawer&&<div className="panel"><small>CAMERA PRESETS</small>{['Overview','Downstairs','Mezzanine'].map(x=><button key={x} onClick={()=>preset(x)}>{x}</button>)}<hr/><small>LIGHTING</small><div className="segmented">{(['day','evening','sleep'] as const).map(x=><button className={day===x?'selected':''} key={x} onClick={()=>setDay(x)}>{x}</button>)}</div><button onClick={()=>setLamps(v=>!v)}>Interior lights {lamps?'ON':'OFF'}</button><button onClick={()=>setScreen(v=>!v)}>Display {screen?'ON':'OFF'}</button></div>}</aside>
+    {help&&<div className="help-card"><button onClick={()=>setHelp(false)}>×</button><strong>EXPLORE THE LOFT</strong><p>Move with WASD. Look with your mouse. Approach furniture and look toward it to reveal interactions.</p><span>ESC releases the mouse · Mobile: drag to look</span></div>}
+    <footer className="footer"><span>VISION / SPATIAL STUDIES</span><span>12.0 × 9.0 M CONCEPT SPACE</span><span>REAL-TIME 3D</span></footer>
+  </main>;
+}
