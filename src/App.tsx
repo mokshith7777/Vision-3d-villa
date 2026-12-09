@@ -16,14 +16,38 @@ export function App() {
   const [drawer,setDrawer] = useState(false);
   const [mobile,setMobile] = useState(false);
   const [help,setHelp] = useState(true);
+  const [loading,setLoading] = useState(true);
+  const [bootError,setBootError] = useState<string|null>(null);
+  const lampsRef=useRef(lamps), dayRef=useRef(day);
+  useEffect(()=>{lampsRef.current=lamps;},[lamps]);
+  useEffect(()=>{dayRef.current=day;},[day]);
 
   useEffect(() => {
     const root=host.current; if(!root) return;
     let alive=true;
+    let renderedFirstFrame=false;
+    const onRuntimeError=(event:ErrorEvent)=>{setBootError(event.message||'A browser rendering error occurred.');setLoading(false);};
+    const onUnhandled=(event:PromiseRejectionEvent)=>{setBootError(String(event.reason??'An unexpected loading error occurred.'));setLoading(false);};
+    window.addEventListener('error',onRuntimeError);
+    window.addEventListener('unhandledrejection',onUnhandled);
+    if(!('WebGLRenderingContext' in window)){
+      setBootError('This browser does not expose WebGL. Try an updated browser with hardware acceleration enabled.');
+      setLoading(false);
+      return ()=>{window.removeEventListener('error',onRuntimeError);window.removeEventListener('unhandledrejection',onUnhandled);};
+    }
     const scene=new THREE.Scene(); scene.background=new THREE.Color('#c8d0d1'); scene.fog=new THREE.Fog('#c8d0d1',18,34);
     const camera=new THREE.PerspectiveCamera(72,root.clientWidth/root.clientHeight,.08,90);
     camera.position.set(0,1.65,3.65);
-    const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+    let renderer:THREE.WebGLRenderer;
+    try {
+      renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
+    } catch(error) {
+      setBootError(error instanceof Error ? error.message : 'WebGL could not create a graphics context on this device.');
+      setLoading(false);
+      window.removeEventListener('error',onRuntimeError);
+      window.removeEventListener('unhandledrejection',onUnhandled);
+      return ()=>{};
+    }
     renderer.setPixelRatio(Math.min(devicePixelRatio,1.65)); renderer.setSize(root.clientWidth,root.clientHeight);
     renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
@@ -208,27 +232,29 @@ export function App() {
       }
       window.dispatchEvent(new CustomEvent('loft-hint',{detail:found?.id??null}));
       // dynamic light states
-      const sleeping=modeLocal==='sleep'; const evening=day==='evening';
-      renderer.toneMappingExposure=sleeping||day==='sleep'?.72:evening?.88:1.08;
+      const currentDay=dayRef.current, currentLamps=lampsRef.current; const sleeping=modeLocal==='sleep'; const evening=currentDay==='evening';
+      renderer.toneMappingExposure=sleeping||currentDay==='sleep'?.72:evening?.88:1.08;
       hemi.intensity=sleeping||day==='sleep'?.65:evening?1.15:2.0;
       sun.intensity=sleeping||day==='sleep'?.08:evening?.55:3.2;
-      warm.intensity=lamps||sleeping? (sleeping?38:55):0; fill.intensity=lamps?32:0;
-      bedsideLamp.visible=lamps||sleeping;strip1.visible=lamps||sleeping;strip2.visible=lamps;
+      warm.intensity=currentLamps||sleeping? (sleeping?38:55):0; fill.intensity=currentLamps?32:0;
+      bedsideLamp.visible=lamps||sleeping;strip1.visible=currentLamps||sleeping;strip2.visible=currentLamps;
       windowLight.intensity=sleeping||day==='sleep'?0:day==='evening'?18:75;
-      renderer.render(scene,camera); requestAnimationFrame(tick);
+      renderer.render(scene,camera); if(!renderedFirstFrame){renderedFirstFrame=true;setLoading(false);setBootError(null);} requestAnimationFrame(tick);
     };
     const frame=requestAnimationFrame(tick);
     const hintListener=(e:Event)=>{const id=(e as CustomEvent).detail as string|null;setHint(id?targets.find(t=>t.id===id)??null:null);};
     window.addEventListener('loft-hint',hintListener);
     setMobile('ontouchstart' in window);
-    return()=>{alive=false;cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('loft-hint',hintListener);window.removeEventListener('loft-action',actionListener);window.removeEventListener('loft-stand',standListener);window.removeEventListener('loft-preset',presetListener);renderer.domElement.removeEventListener('click',onClick);renderer.domElement.removeEventListener('touchstart',onTouchStart);renderer.domElement.removeEventListener('touchmove',onTouchMove);document.removeEventListener('pointerlockchange',onLock);document.removeEventListener('mousemove',onMouse);window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',offKey);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=o.material;if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}});renderer.dispose();root.removeChild(renderer.domElement);};
-  },[lamps,day]);
+    return()=>{alive=false;cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('error',onRuntimeError);window.removeEventListener('unhandledrejection',onUnhandled);window.removeEventListener('loft-hint',hintListener);window.removeEventListener('loft-action',actionListener);window.removeEventListener('loft-stand',standListener);window.removeEventListener('loft-preset',presetListener);renderer.domElement.removeEventListener('click',onClick);renderer.domElement.removeEventListener('touchstart',onTouchStart);renderer.domElement.removeEventListener('touchmove',onTouchMove);document.removeEventListener('pointerlockchange',onLock);document.removeEventListener('mousemove',onMouse);window.removeEventListener('keydown',onKey);window.removeEventListener('keyup',offKey);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();scene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();const m=o.material;if(Array.isArray(m))m.forEach(x=>x.dispose());else m.dispose();}});renderer.dispose();root.removeChild(renderer.domElement);};
+  },[]);
 
   const act=(action:string)=>{if(action==='Wake Up'||action==='Stand Up'){window.dispatchEvent(new CustomEvent('loft-stand'));setMode('walk');setDay('day');return;}if(!hint)return;window.dispatchEvent(new CustomEvent('loft-action',{detail:{id:hint.id,action}}));setMode(action==='Sleep'?'sleep':action==='Sit'?'sit-bed':action==='Sit & Focus'?'work':'walk');if(action==='Sleep')setDay('sleep');};
   const actions=hint?.actions??[];
   const preset=(which:string)=>{const msg=which==='Overview'?'Overview camera preset':which==='Downstairs'?'Downstairs camera preset':'Mezzanine camera preset';window.dispatchEvent(new CustomEvent('loft-preset',{detail:msg}));};
   return <main className="app-shell">
     <div className="viewport" ref={host}/>
+    {loading&&<div className="boot-overlay"><div className="boot-spinner"/><strong>BUILDING THE LOFT</strong><span>Preparing the real-time 3D scene…</span></div>}
+    {bootError&&<div className="boot-overlay boot-error" role="alert"><strong>3D VIEW COULD NOT START</strong><p>{bootError}</p><span>Check that WebGL is enabled and reload the page.</span><button onClick={()=>window.location.reload()}>RELOAD EXPERIENCE</button></div>}
     <header className="topbar"><div className="brandmark">V<span>3</span></div><div><strong>MEZZANINE / 01</strong><small>STUDIO LOFT EXPERIENCE</small></div><div className="top-spacer"/><span className="live-dot"/> <span className="status">INTERACTIVE WALKTHROUGH</span><button className="icon-btn" onClick={()=>setHelp(v=>!v)} aria-label="Toggle help">?</button></header>
     <div className="scene-title"><span>01 — THE STUDIO</span><h1>Quietly<br/><em>considered.</em></h1><p>Concrete shell · Oak warmth · Open volume</p></div>
     <div className="controls-note">{mobile?'TOUCH + DRAG TO LOOK':'CLICK SCENE TO EXPLORE'} <span>·</span> WASD / ARROWS <span>·</span> SHIFT RUN</div>

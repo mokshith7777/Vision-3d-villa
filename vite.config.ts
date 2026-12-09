@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  base: '/Vision-3d-villa/',
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
