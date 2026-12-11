@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Villa Solis — 3D Architectural Walkthrough</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-root"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loader">
+    <div class="loader-card">
+      <div class="brand-tag">MEDITERRANEAN COASTAL RESIDENCE</div>
+      <h1>VILLA SOLIS</h1>
+      <div class="progress-track"><div id="progress-bar"></div></div>
+      <p id="loader-status">Synthesizing PBR stone, travertine & sunset lighting…</p>
+    </div>
+  </div>
+
+  <!-- Error Fallback -->
+  <div id="error-banner" hidden></div>
+
+  <!-- Top Navigation HUD -->
+  <header id="hud-top">
+    <div class="title-block">
+      <span class="eyebrow">REAL-TIME 3D WALKTHROUGH</span>
+      <h2>Villa Solis</h2>
+    </div>
+
+    <div class="mode-switch" role="tablist">
+      <button id="btn-cinema" class="mode-btn active" type="button">Cinema Scroll</button>
+      <button id="btn-walk" class="mode-btn" type="button">Free Walk</button>
+    </div>
+
+    <div class="preset-bar">
+      <button class="chip" data-preset="hero">Hero View</button>
+      <button class="chip" data-preset="pool">Infinity Pool</button>
+      <button class="chip" data-preset="lounge">Pergola</button>
+      <button class="chip" data-preset="interior">Great Room</button>
+      <button class="chip" data-preset="kitchen">Kitchen & Dining</button>
+      <button class="chip" data-preset="master">Master Suite</button>
+      <button class="chip" data-preset="spa">Spa Bath</button>
+    </div>
+  </header>
+
+  <!-- Cinema Scroll Controls (Visible in Cinema Mode) -->
+  <section id="cinema-hud">
+    <div class="cinema-meta">
+      <span id="shot-label">01 / Golden Hour Arrival</span>
+      <span id="scroll-hint">Scroll / Swipe vertically to walk through</span>
+    </div>
+    <div class="cinema-controls">
+      <button id="btn-autofilm" type="button">▶ Auto-Film</button>
+      <input id="cinema-scrubber" type="range" min="0" max="1000" value="0" />
+      <span id="cinema-percent">0%</span>
+    </div>
+  </section>
+
+  <!-- Dual Virtual Joysticks (Visible in Free Walk Mode) -->
+  <section id="walk-hud" hidden>
+    <div class="joystick-zone" id="joy-move">
+      <div class="joystick-ring">
+        <div class="joystick-knob" id="knob-move"></div>
+      </div>
+      <span>MOVE</span>
+    </div>
+
+    <div class="walk-hint">WASD + Drag to Look • Touch Joysticks Supported</div>
+
+    <div class="joystick-zone" id="joy-look">
+      <div class="joystick-ring">
+        <div class="joystick-knob" id="knob-look"></div>
+      </div>
+      <span>LOOK</span>
+    </div>
+  </section>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
